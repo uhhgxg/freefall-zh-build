@@ -2973,3 +2973,73 @@ index 06547a4..76178ff 100644
          );
      }
  
+diff --git a/src/output.rs b/src/output.rs
+index 9434fb6..7476156 100644
+--- a/src/output.rs
++++ b/src/output.rs
+@@ -3,7 +3,8 @@
+ //! When `--bar` is launched by a wrapper or desktop session whose stdout/stderr
+ //! pipe closes while the bar is still alive, Rust's standard `println!` /
+ //! `eprintln!` macros panic on `BrokenPipe` (Unix `EPIPE`, Windows
+-//! `ERROR_BROKEN_PIPE = 109` / `ERROR_NO_DATA = 232`).
++//! `ERROR_BROKEN_PIPE = 109` / `ERROR_NO_DATA = 232` /
++//! `ERROR_PIPE_LISTENING = 536`).
+ //!
+ //! In bar mode, this module suppresses broken-pipe write errors and redirects
+ //! the dead standard stream to `/dev/null` (Unix) or `\\.\NUL` (Windows) so
+@@ -22,6 +23,8 @@ use std::{
+ const WINDOWS_ERROR_BROKEN_PIPE: i32 = 109;
+ #[cfg(any(windows, test))]
+ const WINDOWS_ERROR_NO_DATA: i32 = 232;
++#[cfg(any(windows, test))]
++const WINDOWS_ERROR_PIPE_LISTENING: i32 = 536;
+ 
+ static BAR_OUTPUT: AtomicBool = AtomicBool::new(false);
+ static STDOUT_DETACHED: AtomicBool = AtomicBool::new(false);
+@@ -65,7 +68,10 @@ pub fn is_stderr_detached() -> bool {
+ 
+ #[cfg(any(windows, test))]
+ const fn is_windows_broken_pipe_code(code: i32) -> bool {
+-    matches!(code, WINDOWS_ERROR_BROKEN_PIPE | WINDOWS_ERROR_NO_DATA)
++    matches!(
++        code,
++        WINDOWS_ERROR_BROKEN_PIPE | WINDOWS_ERROR_NO_DATA | WINDOWS_ERROR_PIPE_LISTENING
++    )
+ }
+ 
+ /// Returns whether `err` represents a closed output pipe.
+@@ -447,10 +453,12 @@ mod tests {
+ 
+         assert!(is_windows_broken_pipe_code(WINDOWS_ERROR_BROKEN_PIPE));
+         assert!(is_windows_broken_pipe_code(WINDOWS_ERROR_NO_DATA));
++        assert!(is_windows_broken_pipe_code(WINDOWS_ERROR_PIPE_LISTENING));
+         assert!(!is_windows_broken_pipe_code(5));
+ 
+         #[cfg(windows)]
+         {
++            assert!(is_broken_pipe(&io::Error::from_raw_os_error(536)));
+             assert!(is_broken_pipe(&io::Error::from_raw_os_error(
+                 WINDOWS_ERROR_BROKEN_PIPE
+             )));
+@@ -479,12 +487,15 @@ mod tests {
+ 
+         #[cfg(windows)]
+         {
+-            let mut win_writer =
+-                FailingWriter::new(|| io::Error::from_raw_os_error(WINDOWS_ERROR_NO_DATA));
+-            let mut detached = None;
+-            let res = write_stream_args(&mut win_writer, format_args!("win"), true);
+-            finish_write(res, true, Stream::Stdout, |s| detached = Some(s));
+-            assert_eq!(detached, Some(Stream::Stdout));
++            for mut win_writer in [
++                FailingWriter::new(|| io::Error::from_raw_os_error(WINDOWS_ERROR_NO_DATA)),
++                FailingWriter::new(|| io::Error::from_raw_os_error(WINDOWS_ERROR_PIPE_LISTENING)),
++            ] {
++                let mut detached = None;
++                let res = write_stream_args(&mut win_writer, format_args!("win"), true);
++                finish_write(res, true, Stream::Stdout, |s| detached = Some(s));
++                assert_eq!(detached, Some(Stream::Stdout));
++            }
+         }
+     }
+ 
