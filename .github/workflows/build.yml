@@ -1,0 +1,51 @@
+name: Windows Chinese build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: colonelpanic8/freefall
+          ref: 9c2327087f7b55da6a03fce6e44b87fa8973bf35
+          path: upstream
+          persist-credentials: false
+      - name: Apply translation and prepare NASM
+        working-directory: upstream
+        run: |
+          git apply --ignore-space-change ../zh-only.patch
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          choco install nasm -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "C:\Program Files\NASM" >> $env:GITHUB_PATH
+      - name: Compile
+        working-directory: upstream
+        run: cargo +stable build --release --locked --target x86_64-pc-windows-msvc --bin freefall --bin freefall-rtc
+      - name: Verify and package
+        working-directory: upstream
+        run: |
+          $bin = 'target/x86_64-pc-windows-msvc/release'
+          python scripts/check-windows-imports.py "$bin/freefall.exe" "$bin/freefall-rtc.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory dist
+          Copy-Item "$bin/freefall.exe","$bin/freefall-rtc.exe",LICENSE,README.md,src/brand/inter/Inter-LICENSE.txt dist
+          ./dist/freefall.exe --help | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash dist/*.exe | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freefall-0.18.1-zh-windows-x64
+          path: upstream/dist/
+          retention-days: 7
+          if-no-files-found: error

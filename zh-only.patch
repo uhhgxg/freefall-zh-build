@@ -1,0 +1,2975 @@
+diff --git a/src/bar.rs b/src/bar.rs
+index 8179111..973b53a 100644
+--- a/src/bar.rs
++++ b/src/bar.rs
+@@ -108,15 +108,15 @@ pub struct ContextPreset {
+ 
+ pub const CONTEXT_PRESETS: &[ContextPreset] = &[
+     ContextPreset {
+-        label: "Read-only / ink only",
++        label: "只读，仅允许标注",
+         instruction: "Read-only mode: do not click, type, or press keys — only use ink annotations and text1 replies.",
+     },
+     ContextPreset {
+-        label: "Ask before submitting",
++        label: "提交前询问",
+         instruction: "Ask for confirmation before submitting forms, sending messages, or making destructive changes.",
+     },
+     ContextPreset {
+-        label: "Brief replies",
++        label: "简短回复",
+         instruction: "Keep replies very brief and concise.",
+     },
+ ];
+@@ -1633,7 +1633,7 @@ impl BarState {
+             None
+         };
+         let status_line = if wake_word {
+-            "Starting wake-word listener…".into()
++            "正在启动唤醒词监听…".into()
+         } else {
+             String::new()
+         };
+@@ -1903,7 +1903,7 @@ impl BarState {
+                 self.wake_word = true;
+                 self.wake_ready = false;
+                 if !self.is_active() {
+-                    self.status_line = "Starting wake-word listener…".into();
++                    self.status_line = "正在启动唤醒词监听…".into();
+                     self.status_tone = Tone::Info;
+                 }
+             }
+@@ -1912,7 +1912,7 @@ impl BarState {
+                 self.wake_ready = false;
+                 if !self.is_active() {
+                     self.mic_level = 0.0;
+-                    self.status_line = "Wake-word listening off".into();
++                    self.status_line = "语音唤醒已关闭".into();
+                     self.status_tone = Tone::Info;
+                 }
+             }
+@@ -1928,7 +1928,7 @@ impl BarState {
+ 
+     pub fn wake_standby_status(&self) -> String {
+         let cfg = self.base_opts.wake_config();
+-        format!("Listening locally for “{}”", cfg.primary_start_phrase())
++        format!("正在本机监听“{}”", cfg.primary_start_phrase())
+     }
+ 
+     pub fn toggle_wake_word(&mut self, enabled: bool) -> BarAction {
+@@ -1938,12 +1938,12 @@ impl BarState {
+         if enabled {
+             if !self.is_active() {
+                 self.mic_level = 0.0;
+-                self.status_line = "Starting wake-word listener…".into();
++                self.status_line = "正在启动唤醒词监听…".into();
+                 self.status_tone = Tone::Info;
+             }
+         } else if !self.is_active() {
+             self.mic_level = 0.0;
+-            self.status_line = "Wake-word listening off".into();
++            self.status_line = "语音唤醒已关闭".into();
+             self.status_tone = Tone::Info;
+         }
+         BarAction::SetWakeWord(enabled)
+@@ -2138,12 +2138,12 @@ impl BarState {
+ 
+     pub fn windows_monitor_chip_label(&self) -> String {
+         match &self.monitors {
+-            Monitors::Focused | Monitors::Primary => "Monitor: Primary".to_owned(),
++            Monitors::Focused | Monitors::Primary => "显示器：主屏".to_owned(),
+             Monitors::All => {
+                 if self.windows_monitors.len() >= 2 {
+-                    format!("Monitors: All ({})", self.windows_monitors.len())
++                    format!("全部显示器（{}）", self.windows_monitors.len())
+                 } else {
+-                    "Monitors: All".to_owned()
++                    "全部显示器".to_owned()
+                 }
+             }
+             Monitors::Select(sel) => {
+@@ -2152,9 +2152,9 @@ impl BarState {
+                     .iter()
+                     .find(|info| self.windows_monitor_matches(info))
+                 {
+-                    format!("Monitor: #{} {}", info.index, info.short_device_name())
++                    format!("显示器：#{} {}", info.index, info.short_device_name())
+                 } else {
+-                    format!("Monitor: {sel}")
++                    format!("显示器：{sel}")
+                 }
+             }
+         }
+@@ -2311,7 +2311,7 @@ impl BarState {
+     pub fn start_sign_in(&mut self, method: SignInMethod) -> BarAction {
+         self.history.close();
+         self.sign_in = SignInUiState::Starting;
+-        self.status_line = "Starting ChatGPT sign-in…".into();
++        self.status_line = "正在启动 ChatGPT 登录…".into();
+         self.status_tone = Tone::Info;
+         BarAction::StartSignIn(method)
+     }
+@@ -2320,7 +2320,7 @@ impl BarState {
+         if self.sign_in.is_in_progress() {
+             self.sign_in = SignInUiState::Idle;
+             if !self.is_active() {
+-                self.status_line = "Sign-in canceled".into();
++                self.status_line = "已取消登录".into();
+                 self.status_tone = Tone::Info;
+             }
+             Some(BarAction::CancelSignIn)
+@@ -2341,7 +2341,7 @@ impl BarState {
+         self.sign_in = SignInUiState::Idle;
+         self.forget_current_usage();
+         if !self.is_active() {
+-            self.status_line = "Signing out…".into();
++            self.status_line = "正在退出…".into();
+             self.status_tone = Tone::Info;
+         }
+         BarAction::SignOut
+@@ -2379,9 +2379,9 @@ impl BarState {
+                 }
+                 return self.connect_action();
+             }
+-            ConnectionState::Connecting => "Connection canceled",
+-            ConnectionState::Connected => "Stopped — input released and overlay cleared",
+-            ConnectionState::Demo => "Overlay preview stopped",
++            ConnectionState::Connecting => "已取消连接",
++            ConnectionState::Connected => "已停止，已释放输入并清除标注",
++            ConnectionState::Demo => "已停止预览标注",
+         };
+         self.mark_stopped(reason, Tone::Info);
+         Some(BarAction::Disconnect)
+@@ -2415,7 +2415,7 @@ impl BarState {
+         self.applied_session_context = Some(session_context.clone().unwrap_or_default());
+         self.live_overlay = None;
+         self.mic_level = 0.0;
+-        self.status_line = "Connecting to Skydive…".into();
++        self.status_line = "正在连接 Skydive…".into();
+         self.status_tone = Tone::Info;
+         Some(BarAction::Connect {
+             prompt,
+@@ -2543,7 +2543,7 @@ impl BarState {
+                         }
+                         self.live_overlay = None;
+                         self.mic_level = 0.0;
+-                        self.status_line = "Connecting to Skydive…".into();
++                        self.status_line = "正在连接 Skydive…".into();
+                         self.status_tone = Tone::Info;
+                     }
+                     ConnectionState::Connected => {
+@@ -2551,11 +2551,11 @@ impl BarState {
+                             self.applied_session_context =
+                                 Some(self.session_context.trim().to_owned());
+                         }
+-                        self.status_line = "Connected to Skydive".into();
++                        self.status_line = "已连接 Skydive".into();
+                         self.status_tone = Tone::Info;
+                     }
+                     ConnectionState::Demo => {
+-                        self.status_line = "Overlay preview active".into();
++                        self.status_line = "正在预览标注".into();
+                         self.status_tone = Tone::Info;
+                     }
+                     ConnectionState::Disconnected => {
+@@ -2564,13 +2564,13 @@ impl BarState {
+                         self.mic_level = 0.0;
+                         self.pending_confirm = None;
+                         self.on_session_disconnected(was_active);
+-                        if self.status_line == "Connecting to Skydive…"
+-                            || self.status_line == "Connected to Skydive"
++                        if self.status_line == "正在连接 Skydive…"
++                            || self.status_line == "已连接 Skydive"
+                         {
+                             self.status_line = if self.wake_word && self.wake_ready {
+                                 self.wake_standby_status()
+                             } else {
+-                                "Disconnected".into()
++                                "已断开".into()
+                             };
+                             self.status_tone = Tone::Info;
+                         }
+@@ -2581,7 +2581,7 @@ impl BarState {
+                 self.status_tone = tone;
+                 if text.trim().is_empty() {
+                     if self.connection == ConnectionState::Connected {
+-                        self.status_line = "Connected to Skydive".into();
++                        self.status_line = "已连接 Skydive".into();
+                     }
+                 } else {
+                     self.status_line = text.clone();
+@@ -2614,7 +2614,7 @@ impl BarState {
+                     if self.status_line.starts_with("Confirm: ")
+                         && self.connection == ConnectionState::Connected
+                     {
+-                        self.status_line = "Connected to Skydive".into();
++                        self.status_line = "已连接 Skydive".into();
+                         self.status_tone = Tone::Info;
+                     }
+                 }
+@@ -2681,12 +2681,12 @@ impl BarState {
+                 self.local_input = active && self.connection == ConnectionState::Connected;
+             }
+             SessionEvent::Cleared => {
+-                self.push_log(LogKind::Status, "Overlay cleared");
++                self.push_log(LogKind::Status, "已清除标注");
+                 if self.connection == ConnectionState::Demo {
+                     self.connection = ConnectionState::Disconnected;
+                     self.live_overlay = None;
+                 }
+-                self.status_line = "Overlay cleared".into();
++                self.status_line = "已清除标注".into();
+                 self.status_tone = Tone::Info;
+             }
+         }
+@@ -2981,7 +2981,7 @@ impl BarState {
+                 if !self.is_active() {
+                     self.mic_level = 0.0;
+                 }
+-                let msg = format!("Wake-word error: {err}");
++                let msg = format!("语音唤醒错误：{err}");
+                 self.status_line = msg.clone();
+                 self.status_tone = Tone::Error;
+                 self.push_log(LogKind::Error, msg);
+@@ -3001,18 +3001,18 @@ impl BarState {
+                 if !self.is_active() && !self.sign_in.is_in_progress() {
+                     if signed_out
+                         && (self.status_line.is_empty()
+-                            || self.status_line == "Signing out…"
+-                            || self.status_line == "Disconnected")
++                            || self.status_line == "正在退出…"
++                            || self.status_line == "已断开")
+                     {
+-                        self.status_line = "Sign in with ChatGPT to connect".into();
++                        self.status_line = "登录 ChatGPT 后连接".into();
+                         self.status_tone = Tone::Info;
+                     } else if expired && self.status_line.is_empty() {
+-                        self.status_line = "ChatGPT sign-in expired — sign in again".into();
++                        self.status_line = "ChatGPT 登录已过期，请重新登录".into();
+                         self.status_tone = Tone::Warning;
+                     } else if !signed_out
+                         && !expired
+-                        && (self.status_line == "Sign in with ChatGPT to connect"
+-                            || self.status_line == "Signing out…")
++                        && (self.status_line == "登录 ChatGPT 后连接"
++                            || self.status_line == "正在退出…")
+                     {
+                         self.status_line = if self.wake_word && self.wake_ready {
+                             self.wake_standby_status()
+@@ -3027,14 +3027,14 @@ impl BarState {
+                 SignInProgress::Starting => {
+                     self.sign_in = SignInUiState::Starting;
+                     if !self.is_active() {
+-                        self.status_line = "Starting ChatGPT sign-in…".into();
++                        self.status_line = "正在启动 ChatGPT 登录…".into();
+                         self.status_tone = Tone::Info;
+                     }
+                 }
+                 SignInProgress::BrowserPending { auth_url } => {
+                     self.sign_in = SignInUiState::BrowserPending { auth_url };
+                     if !self.is_active() {
+-                        self.status_line = "Complete sign-in in your browser…".into();
++                        self.status_line = "请在浏览器中完成登录…".into();
+                         self.status_tone = Tone::Info;
+                     }
+                 }
+@@ -3043,7 +3043,7 @@ impl BarState {
+                     verification_url,
+                 } => {
+                     if !self.is_active() {
+-                        self.status_line = format!("Enter code {user_code} in your browser…");
++                        self.status_line = format!("请在浏览器输入验证码 {user_code}…");
+                         self.status_tone = Tone::Info;
+                     }
+                     self.sign_in = SignInUiState::DeviceCode {
+@@ -3054,7 +3054,7 @@ impl BarState {
+                 SignInProgress::Exchanging => {
+                     self.sign_in = SignInUiState::Exchanging;
+                     if !self.is_active() {
+-                        self.status_line = "Completing ChatGPT sign-in…".into();
++                        self.status_line = "正在完成 ChatGPT 登录…".into();
+                         self.status_tone = Tone::Info;
+                     }
+                 }
+@@ -3066,7 +3066,7 @@ impl BarState {
+                 self.usage.check_soon();
+                 self.sign_in = SignInUiState::Idle;
+                 self.forget_current_usage();
+-                let msg = format!("Signed in as {label}");
++                let msg = format!("已登录为 {label}");
+                 if !self.is_active() {
+                     self.status_line = msg.clone();
+                     self.status_tone = Tone::Info;
+@@ -3075,7 +3075,7 @@ impl BarState {
+             }
+             BarEvent::SignInFailed(err) => {
+                 self.sign_in = SignInUiState::Error(err.clone());
+-                let msg = format!("Sign-in failed: {err}");
++                let msg = format!("登录失败：{err}");
+                 self.status_line = msg.clone();
+                 self.status_tone = Tone::Error;
+                 self.push_log(LogKind::Error, msg);
+@@ -3083,7 +3083,7 @@ impl BarState {
+             BarEvent::SignInCancelled => {
+                 self.sign_in = SignInUiState::Idle;
+                 if !self.is_active() {
+-                    self.status_line = "Sign-in canceled".into();
++                    self.status_line = "已取消登录".into();
+                     self.status_tone = Tone::Info;
+                 }
+             }
+@@ -3126,7 +3126,7 @@ impl BarState {
+                         } if prev.tag == release.tag
+                     );
+                     let dismissed = !manual && prev_dismissed;
+-                    let msg = format!("Update available: Freefall {}", release.tag);
++                    let msg = format!("发现新版本 Freefall {}", release.tag);
+                     self.push_log(LogKind::Status, msg);
+                     self.update = UpdateUiState::Available {
+                         release,
+@@ -3136,7 +3136,7 @@ impl BarState {
+                 }
+                 Err(err) => {
+                     if manual {
+-                        let msg = format!("Update check failed: {err}");
++                        let msg = format!("检查更新失败：{err}");
+                         self.push_log(LogKind::Error, msg.clone());
+                         if !self.is_active() {
+                             self.status_line = msg;
+@@ -3214,7 +3214,7 @@ impl BarState {
+                 release,
+                 install_kind,
+             } => {
+-                let msg = format!("Update failed: {message}");
++                let msg = format!("更新失败：{message}");
+                 self.push_log(LogKind::Error, msg.clone());
+                 if !self.is_active() {
+                     self.status_line = msg;
+@@ -3902,7 +3902,7 @@ fn spawn_driver(
+                         }
+                         WakeEvent::Listening => {
+                             let text = format!(
+-                                "Listening locally for “{}”",
++                                "正在本机监听“{}”",
+                                 wake_cfg.primary_start_phrase()
+                             );
+                             emit(&events, &repaint, BarEvent::WakeStatus { listening: true, text });
+@@ -4308,9 +4308,9 @@ fn spawn_driver(
+                                             &repaint,
+                                             SessionEvent::Status {
+                                                 text: if visible {
+-                                                    "Overlay ink shown".into()
++                                                    "标注已显示".into()
+                                                 } else {
+-                                                    "Overlay ink hidden".into()
++                                                    "标注已隐藏".into()
+                                                 },
+                                                 tone: Tone::Info,
+                                             },
+@@ -4344,9 +4344,9 @@ fn spawn_driver(
+                                             &repaint,
+                                             SessionEvent::Status {
+                                                 text: if visible {
+-                                                    "Overlay ink shown".into()
++                                                    "标注已显示".into()
+                                                 } else {
+-                                                    "Overlay ink hidden".into()
++                                                    "标注已隐藏".into()
+                                                 },
+                                                 tone: Tone::Info,
+                                             },
+@@ -4411,7 +4411,7 @@ fn spawn_driver(
+                                 emit_session(
+                                     &events,
+                                     &repaint,
+-                                    SessionEvent::Log("Wake-word listener stopped".into()),
++                                    SessionEvent::Log("唤醒词监听已停止".into()),
+                                 );
+                             }
+                         }
+@@ -4528,7 +4528,7 @@ fn spawn_driver(
+                                         emit_session(
+                                             &events,
+                                             &repaint,
+-                                            SessionEvent::Log("Wake-word listener stopped".into()),
++                                            SessionEvent::Log("唤醒词监听已停止".into()),
+                                         );
+                                     }
+                                 }
+@@ -4577,7 +4577,7 @@ fn spawn_driver(
+                                 emit_session(
+                                     &events,
+                                     &repaint,
+-                                    SessionEvent::Log("Enable Overlay toggle to test ink".into()),
++                                    SessionEvent::Log("请开启标注层后测试".into()),
+                                 );
+                                 continue;
+                             }
+@@ -4622,7 +4622,7 @@ fn spawn_driver(
+                                 preview_opts.set_monitors(prefs.monitors.clone());
+                                 match demo::open_preview_renderer(&preview_opts).await {
+                                     Ok((renderer, screen, true)) => {
+-                                        emit_session(&events, &repaint, SessionEvent::Log("Desktop overlay ready".into()));
++                                        emit_session(&events, &repaint, SessionEvent::Log("桌面标注已就绪".into()));
+                                         preview = Some(PreviewOverlay {
+                                             renderer,
+                                             screen,
+@@ -4777,7 +4777,7 @@ fn spawn_driver(
+                                         emit_session(
+                                             &events,
+                                             &repaint,
+-                                            SessionEvent::Log("Signed out of Freefall".into()),
++                                            SessionEvent::Log("已退出 Freefall".into()),
+                                         );
+                                     }
+                                 }
+@@ -4786,7 +4786,7 @@ fn spawn_driver(
+                                         &events,
+                                         &repaint,
+                                         SessionEvent::Status {
+-                                            text: format!("Sign-out failed: {e:#}"),
++                                            text: format!("退出登录失败：{e:#}"),
+                                             tone: Tone::Error,
+                                         },
+                                     );
+@@ -5262,7 +5262,7 @@ impl BarApp {
+         let p = self.palette;
+         if self.state.double_escape.armed_at(now) {
+             return Some(
+-                RichText::new("Press Esc again for emergency stop!")
++                RichText::new("再按一次 Esc 紧急停止！")
+                     .size(12.0)
+                     .color(p.amber),
+             );
+@@ -5325,12 +5325,12 @@ impl BarApp {
+         ui.spacing_mut().item_spacing.x = 6.0;
+         let hide_on_close =
+             self.state.close_behavior(self.tray.is_available()) == CloseBehavior::HideToTray;
+-        let close = round_button(ui, p.ghost_tint(), Lead::Cross, "Close");
++        let close = round_button(ui, p.ghost_tint(), Lead::Cross, "关闭");
+         if close
+             .on_hover_text(if hide_on_close {
+-                "Hide to system tray"
++                "隐藏到系统托盘"
+             } else {
+-                "Close control bar"
++                "关闭控制栏"
+             })
+             .clicked()
+         {
+@@ -5349,15 +5349,15 @@ impl BarApp {
+                 progress: disclosure_progress(ctx, expanded, ui.style().animation_time),
+             },
+             if expanded {
+-                "Hide controls"
++                "隐藏控制栏"
+             } else {
+-                "Show controls"
++                "显示控制栏"
+             },
+         )
+         .on_hover_text(if expanded {
+-            "Hide controls"
++            "隐藏控制栏"
+         } else {
+-            "Show controls and log"
++            "显示控制栏和日志"
+         });
+         // window_controls runs before prompt_field in the same frame, so flag
+         // prompt_field to skip surrender_focus on the toggle press/click frames.
+@@ -5418,7 +5418,7 @@ impl BarApp {
+             .as_ref()
+             .is_some_and(|s| s.awaiting_reply)
+         {
+-            "Answer the planner…"
++            "回复规划模型…"
+         } else if self
+             .state
+             .live_planner
+@@ -5427,7 +5427,7 @@ impl BarApp {
+             if self.state.expanded {
+                 "Goal or correction for the planner… (uses additional Codex quota)"
+             } else {
+-                "Tell the planner…"
++                "告诉规划模型…"
+             }
+         } else {
+             hint
+@@ -5540,14 +5540,14 @@ impl BarApp {
+                 ui.spacing_mut().item_spacing = Vec2::new(8.0, 5.0);
+                 ui.horizontal(|ui| {
+                     ui.label(
+-                        RichText::new("CONFIRMATION REQUIRED")
++                        RichText::new("需要确认")
+                             .size(10.5)
+                             .strong()
+                             .color(p.amber),
+                     );
+                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                         ui.label(
+-                            RichText::new("Y Allow · N Deny · Esc×2 Stop")
++                            RichText::new("Y 允许 · N 拒绝 · 双击 Esc 停止")
+                                 .size(10.5)
+                                 .color(p.muted),
+                         );
+@@ -5567,24 +5567,24 @@ impl BarApp {
+                         let allow = action_button(
+                             ui,
+                             &p,
+-                            "Allow",
++                            "允许",
+                             p.primary_tint(),
+                             true,
+                             ButtonSpec::ACTION,
+                         )
+-                        .on_hover_text("Allow this action (Y or Alt+A)");
++                        .on_hover_text("允许本次操作（Y 或 Alt+A）");
+                         if allow.clicked() {
+                             decision = Some(true);
+                         }
+                         let deny = action_button(
+                             ui,
+                             &p,
+-                            "Deny",
++                            "拒绝",
+                             p.danger_tint(),
+                             true,
+                             ButtonSpec::ACTION,
+                         )
+-                        .on_hover_text("Deny this action (N or Alt+D)");
++                        .on_hover_text("拒绝本次操作（N 或 Alt+D）");
+                         if deny.clicked() {
+                             decision = Some(false);
+                         }
+@@ -5606,23 +5606,23 @@ impl BarApp {
+         }
+         let (label, enabled) = match self.state.action_control {
+             ActionControl::Running if !expanded => return,
+-            ActionControl::Running => ("Pause actions", true),
+-            ActionControl::Pausing => ("Pausing…", false),
+-            ActionControl::Paused => ("Resume actions", true),
+-            ActionControl::Resuming => ("Resuming…", false),
++            ActionControl::Running => ("暂停操作", true),
++            ActionControl::Pausing => ("正在暂停…", false),
++            ActionControl::Paused => ("恢复操作", true),
++            ActionControl::Resuming => ("正在恢复…", false),
+         };
+         ui.horizontal_wrapped(|ui| {
+             if ui.add_enabled(enabled, egui::Button::new(label))
+-                .on_hover_text("Pause lets the current action finish and denies pending approval. Resume accepts only new actions.")
++                .on_hover_text("暂停会让当前操作执行完毕，并拒绝待审批的操作。恢复后仅接受新操作。")
+                 .clicked()
+                 && let Some(action) = self.state.toggle_actions()
+             {
+                 self.dispatch(action);
+             }
+             if self.state.action_control == ActionControl::Paused {
+-                ui.label(RichText::new("Actions paused").color(self.palette.amber));
++                ui.label(RichText::new("操作已暂停").color(self.palette.amber));
+             }
+-            ui.label("Sharing stays on. Usage may continue.");
++            ui.label("仍在共享，可能继续消耗额度。");
+         });
+     }
+ 
+@@ -5640,7 +5640,7 @@ impl BarApp {
+                         .sense(Sense::drag()),
+                 )
+                 .on_hover_cursor(egui::CursorIcon::Grab)
+-                .on_hover_text("Drag to move");
++                .on_hover_text("拖动以移动");
+             self.start_bar_drag(&mark);
+             if self.state.has_session_context() || self.state.session_context_dirty() {
+                 let tint = if self.state.session_context_dirty() {
+@@ -5675,9 +5675,9 @@ impl BarApp {
+                 ui.spacing_mut().item_spacing.x = 2.0;
+                 // Reuse the hint so a nudge of the mouse never resizes the bar.
+                 let hint = if self.state.local_input {
+-                    "Paused for you…"
++                    "已为你暂停…"
+                 } else {
+-                    "Ask Skydive…"
++                    "向 Skydive 提问…"
+                 };
+                 self.prompt_field(ui, hint, false);
+             });
+@@ -5744,7 +5744,7 @@ impl BarApp {
+                                         "Download, verify SHA-256, and launch the Windows installer"
+                                     }
+                                 } else {
+-                                    "Stop the active session before updating"
++                                    "请先停止当前会话再更新"
+                                 };
+                                 if action_button(
+                                     ui,
+@@ -5764,7 +5764,7 @@ impl BarApp {
+                             if action_button(
+                                 ui,
+                                 &p,
+-                                "Notes",
++                                "备注",
+                                 p.secondary_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+@@ -5778,7 +5778,7 @@ impl BarApp {
+                             }
+                             if button(
+                                 ui,
+-                                "Dismiss",
++                                "忽略",
+                                 p.ghost_tint(),
+                                 Lead::None,
+                                 true,
+@@ -5844,7 +5844,7 @@ impl BarApp {
+                         install_kind,
+                     } => {
+                         ui.label(
+-                            RichText::new(format!("Update failed: {message}"))
++                            RichText::new(format!("更新失败：{message}"))
+                                 .size(12.0)
+                                 .color(p.red_text),
+                         );
+@@ -5862,7 +5862,7 @@ impl BarApp {
+                                 if action_button(
+                                     ui,
+                                     &p,
+-                                    "Retry",
++                                    "重试",
+                                     tint,
+                                     enabled,
+                                     ButtonSpec::CHIP,
+@@ -5880,7 +5880,7 @@ impl BarApp {
+                             if action_button(
+                                 ui,
+                                 &p,
+-                                "Release notes",
++                                "版本说明",
+                                 p.secondary_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+@@ -5893,7 +5893,7 @@ impl BarApp {
+                             }
+                             if button(
+                                 ui,
+-                                "Dismiss",
++                                "忽略",
+                                 p.ghost_tint(),
+                                 Lead::None,
+                                 true,
+@@ -5916,7 +5916,7 @@ impl BarApp {
+         let p = self.palette;
+         let (label, tint, lead, hint) = match &self.state.auth_status {
+             AuthStatus::SignedIn(summary) if summary.expired => (
+-                "Sign-in expired".to_owned(),
++                "登录已过期".to_owned(),
+                 p.warning_tint(),
+                 Lead::Dot { filled: true },
+                 format!(
+@@ -5936,10 +5936,10 @@ impl BarApp {
+                 ),
+             ),
+             AuthStatus::SignedOut { .. } => (
+-                "Not signed in".to_owned(),
++                "未登录".to_owned(),
+                 p.warning_tint(),
+                 Lead::Dot { filled: false },
+-                "Click to sign in with ChatGPT".to_owned(),
++                "点击使用 ChatGPT 登录".to_owned(),
+             ),
+             AuthStatus::Unknown => return None,
+         };
+@@ -5996,14 +5996,14 @@ impl BarApp {
+                         ui.horizontal(|ui| {
+                             ui.spinner();
+                             ui.label(
+-                                RichText::new("Starting ChatGPT sign-in…")
++                                RichText::new("正在启动 ChatGPT 登录…")
+                                     .size(12.0)
+                                     .color(p.text),
+                             );
+                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                 if button(
+                                     ui,
+-                                    "Cancel",
++                                    "取消",
+                                     p.ghost_tint(),
+                                     Lead::None,
+                                     true,
+@@ -6029,7 +6029,7 @@ impl BarApp {
+                             if action_button(
+                                 ui,
+                                 &p,
+-                                "Open browser",
++                                "打开浏览器",
+                                 p.primary_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+@@ -6041,9 +6041,9 @@ impl BarApp {
+                                 self.state.status_tone = Tone::Warning;
+                             }
+                             let copy_label = if self.is_copied("auth_url", now) {
+-                                "Copied!"
++                                "已复制！"
+                             } else {
+-                                "Copy link"
++                                "复制链接"
+                             };
+                             if action_button(
+                                 ui,
+@@ -6060,12 +6060,12 @@ impl BarApp {
+                             if action_button(
+                                 ui,
+                                 &p,
+-                                "Use code",
++                                "使用验证码",
+                                 p.secondary_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+                             )
+-                            .on_hover_text("Switch to one-time device-code sign-in")
++                            .on_hover_text("改用一次性设备码登录")
+                             .clicked()
+                             {
+                                 let action = self.state.start_sign_in(SignInMethod::DeviceCode);
+@@ -6073,7 +6073,7 @@ impl BarApp {
+                             }
+                             if button(
+                                 ui,
+-                                "Cancel",
++                                "取消",
+                                 p.ghost_tint(),
+                                 Lead::None,
+                                 true,
+@@ -6091,7 +6091,7 @@ impl BarApp {
+                         verification_url,
+                     } => {
+                         ui.horizontal_wrapped(|ui| {
+-                            ui.label(RichText::new("Enter code").size(12.0).color(p.muted));
++                            ui.label(RichText::new("输入验证码").size(12.0).color(p.muted));
+                             ui.label(
+                                 RichText::new(&user_code)
+                                     .size(14.0)
+@@ -6107,9 +6107,9 @@ impl BarApp {
+                         });
+                         ui.horizontal_wrapped(|ui| {
+                             let copy_label = if self.is_copied("device_code", now) {
+-                                "Copied!"
++                                "已复制！"
+                             } else {
+-                                "Copy code"
++                                "复制验证码"
+                             };
+                             if action_button(
+                                 ui,
+@@ -6126,7 +6126,7 @@ impl BarApp {
+                             if action_button(
+                                 ui,
+                                 &p,
+-                                "Open browser",
++                                "打开浏览器",
+                                 p.secondary_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+@@ -6139,7 +6139,7 @@ impl BarApp {
+                             }
+                             if button(
+                                 ui,
+-                                "Cancel",
++                                "取消",
+                                 p.ghost_tint(),
+                                 Lead::None,
+                                 true,
+@@ -6156,7 +6156,7 @@ impl BarApp {
+                         ui.horizontal(|ui| {
+                             ui.spinner();
+                             ui.label(
+-                                RichText::new("Completing ChatGPT sign-in…")
++                                RichText::new("正在完成 ChatGPT 登录…")
+                                     .size(12.0)
+                                     .color(p.text),
+                             );
+@@ -6168,7 +6168,7 @@ impl BarApp {
+                             if action_button(
+                                 ui,
+                                 &p,
+-                                "Try again",
++                                "重试",
+                                 p.primary_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+@@ -6181,7 +6181,7 @@ impl BarApp {
+                             if action_button(
+                                 ui,
+                                 &p,
+-                                "Use code",
++                                "使用验证码",
+                                 p.secondary_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+@@ -6193,7 +6193,7 @@ impl BarApp {
+                             }
+                             if button(
+                                 ui,
+-                                "Dismiss",
++                                "忽略",
+                                 p.ghost_tint(),
+                                 Lead::None,
+                                 true,
+@@ -6221,7 +6221,7 @@ impl BarApp {
+                         .sense(Sense::drag()),
+                 )
+                 .on_hover_cursor(egui::CursorIcon::Grab)
+-                .on_hover_text("Drag to move");
++                .on_hover_text("拖动以移动");
+             self.start_bar_drag(&wordmark);
+             let (status, color) = self.header_status();
+             let (dot, _) = ui.allocate_exact_size(Vec2::splat(6.0), Sense::hover());
+@@ -6328,7 +6328,7 @@ impl BarApp {
+                     .on_hover_text(if idle {
+                         "Choose capture target (desktop, iPhone, or paired LG TV)"
+                     } else {
+-                        "Disconnect before switching targets"
++                        "切换目标前请断开连接"
+                     });
+                 drag_left = combo.rect.right();
+                 if let Some(mode) = chosen_mode
+@@ -6350,9 +6350,9 @@ impl BarApp {
+             }
+             if self.state.has_session_context() || self.state.session_context_dirty() {
+                 let (label, tint) = if self.state.session_context_dirty() {
+-                    ("Context modified", p.warning_tint())
++                    ("上下文已修改", p.warning_tint())
+                 } else {
+-                    ("Context active", p.accent_tint())
++                    ("上下文已启用", p.accent_tint())
+                 };
+                 let badge = button(
+                     ui,
+@@ -6400,11 +6400,11 @@ impl BarApp {
+                 } else {
+                     Tint::solid(p.surface, p.faint)
+                 };
+-                let send = round_button_enabled(ui, send_tint, Lead::Send, can_send, "Send")
+-                    .on_hover_text("Send");
++                let send = round_button_enabled(ui, send_tint, Lead::Send, can_send, "发送")
++                    .on_hover_text("发送");
+                 self.prompt_field(
+                     ui,
+-                    "Ask Skydive… (Enter to connect or send)",
++                    "向 Skydive 提问…（按回车连接或发送）",
+                     send.clicked(),
+                 );
+             });
+@@ -6423,7 +6423,7 @@ impl BarApp {
+         let wake_cfg = self.state.base_opts.wake_config();
+         let wake_hint = if native_audio {
+             format!(
+-                "Listen locally for “{}” to start and “{}” to stop (configurable in Settings / config.toml)",
++                "本机监听“{}”以启动，监听“{}”以停止（可在设置或 config.toml 中修改）",
+                 wake_cfg.primary_start_phrase(),
+                 wake_cfg.primary_stop_phrase()
+             )
+@@ -6440,11 +6440,11 @@ impl BarApp {
+                     ui,
+                     &p,
+                     &mut self.state.system_audio,
+-                    "System audio",
++                    "系统音频",
+                     !session_running && self.state.base_opts.audio_input.is_none(),
+                     false,
+                 )
+-                .on_hover_text("Share all playback, including calls and notifications, on the next Connect or Wake. Wake always includes the microphone. On one track, speech replaces playback.")
++                .on_hover_text("下次连接或唤醒时共享所有播放声音，包括通话和通知。唤醒始终开启麦克风。单音轨时，语音会取代播放声音。")
+                 .clicked();
+             }
+ 
+@@ -6453,7 +6453,7 @@ impl BarApp {
+                 ui,
+                 &p,
+                 &mut wake_selected,
+-                "Wake",
++                "唤醒",
+                 native_audio,
+                 self.state.wake_word && !self.state.wake_ready,
+             )
+@@ -6469,16 +6469,16 @@ impl BarApp {
+                 ui,
+                 &p,
+                 &mut self.state.overlay,
+-                if actions { "Overlay + @ff" } else { "Overlay" },
++                if actions { "标注层 + @ff" } else { "标注层" },
+                 !session_running && overlay_supported,
+                 false,
+             )
+             .on_hover_text(if self.state.base_opts.mode.uses_mirror_overlay() {
+                 "Show Skydive's drawings and replies in the floating live view on this computer"
+             } else if actions {
+-                "Click-through desktop ink overlay and configured @ff actions"
++                "鼠标可穿透的桌面标注层及已配置的 @ff 操作"
+             } else {
+-                "Click-through desktop ink overlay"
++                "允许鼠标穿透的桌面标注层"
+             });
+             prefs_changed |= overlay_btn.clicked();
+ 
+@@ -6490,7 +6490,7 @@ impl BarApp {
+                     ui,
+                     &p,
+                     &mut live_view,
+-                    "Live view",
++                    "实时画面",
+                     can_preview,
+                     self.state.mirror_preview_starting,
+                 )
+@@ -6516,7 +6516,7 @@ impl BarApp {
+                     ui,
+                     &p,
+                     &mut self.state.hyprland_bindings,
+-                    "Shortcuts",
++                    "快捷键",
+                     !session_running,
+                     false,
+                 )
+@@ -6554,7 +6554,7 @@ impl BarApp {
+                 let clear = action_button(
+                     ui,
+                     &p,
+-                    "Clear overlay",
++                    "清除标注",
+                     p.ghost_tint(),
+                     true,
+                     ButtonSpec::CHIP,
+@@ -6567,7 +6567,7 @@ impl BarApp {
+                 let test = action_button(
+                     ui,
+                     &p,
+-                    "Test overlay",
++                    "测试标注",
+                     p.ghost_tint(),
+                     can_test,
+                     ButtonSpec::CHIP,
+@@ -6579,7 +6579,7 @@ impl BarApp {
+                         "Open Live view or connect (with Phone replies set to window) to test drawings"
+                     }
+                 } else {
+-                    "Draw a local sample click-through ink box & label"
++                    "在本机绘制可点击穿透的示例框和标签"
+                 };
+                 if test.on_hover_text(test_hint).clicked() {
+                     self.dispatch(BarAction::TestOverlay {
+@@ -6590,12 +6590,12 @@ impl BarApp {
+                 if let Some(visible) = self.state.live_overlay {
+                     let (label, tint, hint) = if visible {
+                         (
+-                            "Hide ink",
++                            "隐藏标注",
+                             p.secondary_tint(),
+-                            "Hide overlay ink without erasing drawings",
++                            "隐藏标注并保留绘制内容",
+                         )
+                     } else {
+-                        ("Show ink", p.warning_tint(), "Show hidden overlay ink")
++                        ("显示标注", p.warning_tint(), "显示已隐藏的标注")
+                     };
+                     let vis_btn = button(
+                         ui,
+@@ -6639,14 +6639,14 @@ impl BarApp {
+             };
+             let context_btn = button(
+                 ui,
+-                "Context",
++                "上下文",
+                 context_tint,
+                 Lead::Pane(BarPane::Context),
+                 true,
+                 ButtonSpec::TAB,
+             )
+             .on_hover_text(
+-                "Add temporary, session-scoped notes and guardrails (not saved to config.toml)",
++                "为本次会话添加临时备注和限制，不写入 config.toml",
+             );
+             if has_ctx || ctx_dirty {
+                 let dot_color = if ctx_dirty { p.amber } else { p.accent };
+@@ -6660,18 +6660,18 @@ impl BarApp {
+                 self.toggle_pane(ctx, BarPane::Context);
+             }
+ 
+-            let log_label = format!("Log ({})", self.state.logs.len());
++            let log_label = format!("日志（{}）", self.state.logs.len());
+             for (pane, label, hint) in [
+                 (
+                     BarPane::Planner,
+-                    "Planner",
+-                    "Direct Skydive, read reports and adjust reviews",
++                    "任务规划",
++                    "指挥 Skydive、查看报告并调整检查间隔",
+                 ),
+-                (BarPane::Log, log_label.as_str(), "Open the session log"),
++                (BarPane::Log, log_label.as_str(), "打开会话日志"),
+                 (
+                     BarPane::Settings,
+-                    "Settings",
+-                    "Edit defaults saved to config.toml",
++                    "设置",
++                    "编辑 config.toml 中的默认设置",
+                 ),
+             ] {
+                 let open = self.state.pane == Some(pane);
+@@ -6707,7 +6707,7 @@ impl BarApp {
+                     if self.state.webos_pair_state.is_busy()
+                         && button(
+                             ui,
+-                            "Cancel",
++                            "取消",
+                             p.ghost_tint(),
+                             Lead::None,
+                             true,
+@@ -6757,7 +6757,7 @@ impl BarApp {
+ 
+                 ui.horizontal(|ui| {
+                     ui.label(
+-                        RichText::new("Temporary notes")
++                        RichText::new("临时备注")
+                             .size(12.0)
+                             .strong()
+                             .color(p.text),
+@@ -6770,13 +6770,13 @@ impl BarApp {
+                             Some(flag) => format!(
+                                 "Overridden for this run by {flag}. Edit the saved default in Settings → General."
+                             ),
+-                            None => "Disconnect before changing task memory.".to_owned(),
++                            None => "请先断开连接再更改任务记忆。".to_owned(),
+                         };
+                         let memory = toggle_chip(
+                             ui,
+                             &p,
+                             &mut enabled,
+-                            "Task memory (beta)",
++                            "任务记忆（测试版）",
+                             editable,
+                             false,
+                         )
+@@ -6794,13 +6794,13 @@ impl BarApp {
+                     }
+                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                         let (state_text, state_color) = if self.state.session_context_dirty() {
+-                            ("Unapplied edits", p.amber)
++                            ("有未应用的修改", p.amber)
+                         } else if self.state.is_active() && self.state.has_session_context() {
+-                            ("Active in session", p.accent)
++                            ("当前会话生效", p.accent)
+                         } else if self.state.has_session_context() {
+-                            ("Ready for next connect", p.accent)
++                            ("下次连接生效", p.accent)
+                         } else {
+-                            ("Empty", p.faint)
++                            ("空", p.faint)
+                         };
+                         ui.label(RichText::new(state_text).size(11.0).color(state_color));
+                     });
+@@ -6831,7 +6831,7 @@ impl BarApp {
+                                 .desired_width(f32::INFINITY)
+                                 .hint_text(
+                                     RichText::new(
+-                                        "Temporary task background, pasted notes, or guardrails for this session…",
++                                        "本次任务的背景、备注或操作限制…",
+                                     )
+                                     .color(p.faint),
+                                 ),
+@@ -6847,12 +6847,12 @@ impl BarApp {
+                         ui,
+                         &p,
+                         &mut self.state.clear_context_on_disconnect,
+-                        "Clear on disconnect",
++                        "断开时清空",
+                         true,
+                         false,
+                     )
+                     .on_hover_text(
+-                        "Clear these notes on disconnect. Saved task memory is unaffected.",
++                        "断开连接时清空备注，不影响已保存的任务记忆。",
+                     );
+                     if clear_toggle.clicked() {
+                         clear_on_disconnect_changed = true;
+@@ -6861,12 +6861,12 @@ impl BarApp {
+                     let clear_btn = action_button(
+                         ui,
+                         &p,
+-                        "Clear",
++                        "清空",
+                         p.secondary_tint(),
+                         !self.state.session_context.is_empty(),
+                         ButtonSpec::CHIP,
+                     )
+-                    .on_hover_text("Clear transient session context");
++                    .on_hover_text("清空临时会话上下文");
+                     if clear_btn.clicked() && self.state.clear_session_context() {
+                         context_changed = true;
+                     }
+@@ -6876,13 +6876,13 @@ impl BarApp {
+                             let inject_btn = action_button(
+                                 ui,
+                                 &p,
+-                                "Inject update",
++                                "发送更新",
+                                 p.primary_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+                             )
+                             .on_hover_text(
+-                                "Apply these notes now. In planner mode they go to the parent.",
++                                "立即应用备注。规划模式下会发送给上级模型。",
+                             );
+                             if inject_btn.clicked() {
+                                 inject_clicked = true;
+@@ -6892,13 +6892,13 @@ impl BarApp {
+                         let promote_btn = action_button(
+                             ui,
+                             &p,
+-                            "Save to defaults",
++                            "保存为默认值",
+                             p.accent_tint(),
+                             self.state.has_session_context(),
+                             ButtonSpec::CHIP,
+                         )
+                         .on_hover_text(
+-                            "Append these transient notes to your persistent config.toml default context",
++                            "将临时备注追加到 config.toml 的默认上下文",
+                         );
+                         if promote_btn.clicked() {
+                             promote_clicked = true;
+@@ -6952,7 +6952,7 @@ impl BarApp {
+ 
+                 // Log drawer header bar
+                 ui.horizontal(|ui| {
+-                    ui.label(RichText::new("Session log").size(11.5).color(p.muted));
++                    ui.label(RichText::new("会话日志").size(11.5).color(p.muted));
+                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                         ui.spacing_mut().item_spacing.x = 4.0;
+                         let clear_tint = if has_logs {
+@@ -6962,19 +6962,19 @@ impl BarApp {
+                         };
+                         if button(
+                             ui,
+-                            "Clear log",
++                            "清空日志",
+                             clear_tint,
+                             Lead::None,
+                             has_logs,
+                             ButtonSpec::TINY,
+                         )
+-                        .on_hover_text("Clear all entries in the session log")
++                        .on_hover_text("清空本次会话日志")
+                         .clicked()
+                         {
+                             clear_all = true;
+                         }
+                         let copied_all = copy_feedback == Some(LogCopyFeedback::All);
+-                        let copy_all_label = if copied_all { "Copied all" } else { "Copy all" };
++                        let copy_all_label = if copied_all { "已全部复制" } else { "全部复制" };
+                         let copy_all_tint = if copied_all {
+                             p.ok_tint()
+                         } else if has_logs {
+@@ -6990,7 +6990,7 @@ impl BarApp {
+                             has_logs,
+                             ButtonSpec::TINY,
+                         )
+-                        .on_hover_text("Copy all log entries to clipboard")
++                        .on_hover_text("复制全部日志到剪贴板")
+                         .clicked()
+                         {
+                             copy_all = true;
+@@ -7011,7 +7011,7 @@ impl BarApp {
+                         ui.spacing_mut().item_spacing.y = 4.0;
+                         if self.state.logs.is_empty() {
+                             ui.label(
+-                                RichText::new("No Skydive replies or events yet.")
++                                RichText::new("暂无 Skydive 回复或事件。")
+                                     .size(12.0)
+                                     .color(p.muted),
+                             );
+@@ -7026,7 +7026,7 @@ impl BarApp {
+                             };
+                             let is_copied = copy_feedback == Some(LogCopyFeedback::Entry(idx));
+                             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+-                                let btn_label = if is_copied { "Copied" } else { "Copy" };
++                                let btn_label = if is_copied { "已复制" } else { "复制" };
+                                 let btn_tint = if is_copied {
+                                     p.ok_tint()
+                                 } else {
+@@ -7040,7 +7040,7 @@ impl BarApp {
+                                     true,
+                                     ButtonSpec::TINY,
+                                 )
+-                                .on_hover_text("Copy this log entry")
++                                .on_hover_text("复制此条日志")
+                                 .clicked()
+                                 {
+                                     copy_entry = Some(idx);
+@@ -7097,15 +7097,15 @@ impl BarApp {
+                     } else {
+                         18.0
+                     };
+-                    let actions_label = format!("Actions ({})", self.state.settings.actions.len());
++                    let actions_label = format!("操作（{}）", self.state.settings.actions.len());
+                     let tabs = [
+-                        (SettingsTab::General, "General"),
+-                        (SettingsTab::Account, "Account"),
+-                        (SettingsTab::Audio, "Audio"),
+-                        (SettingsTab::Wake, "Wake"),
++                        (SettingsTab::General, "常规"),
++                        (SettingsTab::Account, "账号"),
++                        (SettingsTab::Audio, "音频"),
++                        (SettingsTab::Wake, "唤醒"),
+                         (SettingsTab::Actions, actions_label.as_str()),
+-                        (SettingsTab::Planner, "Planner"),
+-                        (SettingsTab::Diagnostics, "Diagnostics"),
++                        (SettingsTab::Planner, "任务规划"),
++                        (SettingsTab::Diagnostics, "诊断"),
+                     ];
+                     for (tab, label) in tabs {
+                         let active = self.state.settings.tab == tab;
+@@ -7117,7 +7117,7 @@ impl BarApp {
+                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                         if self.state.settings.tab == SettingsTab::Diagnostics {
+                             if self.state.diagnostics.running {
+-                                ui.label(RichText::new("Checking…").size(11.0).color(p.amber));
++                                ui.label(RichText::new("检查中…").size(11.0).color(p.amber));
+                             } else if let Some(report) = &self.state.diagnostics.report {
+                                 let counts = report.counts();
+                                 let (summary, color) = if counts.error > 0 {
+@@ -7139,29 +7139,29 @@ impl BarApp {
+                                         p.amber,
+                                     )
+                                 } else {
+-                                    ("All checks OK".into(), p.ok)
++                                    ("全部检查通过".into(), p.ok)
+                                 };
+                                 ui.label(RichText::new(summary).size(11.0).color(color));
+                             }
+                         } else {
+                             let reload = button(
+                                 ui,
+-                                "Reload",
++                                "重新加载",
+                                 p.ghost_tint(),
+                                 Lead::None,
+                                 true,
+                                 ButtonSpec::GHOST,
+                             )
+-                            .on_hover_text("Reload settings from disk");
++                            .on_hover_text("从磁盘重新加载设置");
+                             if reload.clicked() {
+                                 trigger_reload = true;
+                             }
+ 
+                             let (status_text, status_color) = match &self.state.settings.status {
+-                                SaveStatus::Clean => ("Auto-save on", p.faint),
+-                                SaveStatus::Pending => ("Saving…", p.amber),
+-                                SaveStatus::Saved => ("Saved", p.accent),
+-                                SaveStatus::Error(_) => ("Not saved", p.red_text),
++                                SaveStatus::Clean => ("自动保存已开启", p.faint),
++                                SaveStatus::Pending => ("保存中…", p.amber),
++                                SaveStatus::Saved => ("已保存", p.accent),
++                                SaveStatus::Error(_) => ("未保存", p.red_text),
+                             };
+                             ui.label(RichText::new(status_text).size(11.0).color(status_color));
+                         }
+@@ -7175,7 +7175,7 @@ impl BarApp {
+                         let note = match &self.state.settings.loaded_from {
+                             Some(loaded) if loaded != path => {
+                                 format!(
+-                                    "Loaded from {} — edits save to {short}",
++                                    "从 {} 加载，修改将保存到 {short}",
+                                     display_path(loaded)
+                                 )
+                             }
+@@ -7189,7 +7189,7 @@ impl BarApp {
+                         let list = cli_overrides.join(", ");
+                         ui.label(
+                             RichText::new(format!(
+-                                "This run uses command-line overrides ({list})."
++                                "本次运行使用了命令行覆盖参数（{list}）。"
+                             ))
+                             .size(11.0)
+                             .color(p.amber),
+@@ -7291,10 +7291,10 @@ impl BarApp {
+         let show_task_memory = !self.state.base_opts.mode.is_remote();
+         let windows_monitors = self.state.windows_monitors.clone();
+         ui.horizontal_wrapped(|ui| {
+-            row_label(ui, p, "Bar");
++            row_label(ui, p, "控制栏");
+             if let Some(on_top) = &mut self.keep_on_top
+-                && toggle_chip(ui, p, on_top, "Keep on top", true, false)
+-                    .on_hover_text("Keep the bar above other windows until you quit")
++                && toggle_chip(ui, p, on_top, "窗口置顶", true, false)
++                    .on_hover_text("退出前始终置顶控制栏")
+                     .clicked()
+             {
+                 let level = if *on_top {
+@@ -7312,15 +7312,15 @@ impl BarApp {
+                 p.disabled(p.off_tint())
+             };
+             let save_hint = if !can_save {
+-                "Disconnect before saving the current bar controls"
++                "保存当前控制栏设置前请断开连接"
+             } else if self.state.base_opts.transport() == Transport::Chrome {
+                 "Remember the current monitor selection and Overlay for future runs (saved Mic and Wake defaults are preserved)"
+             } else {
+-                "Remember the current monitor selection, Mic, Wake and Overlay for future runs"
++                "记住当前显示器、麦克风、唤醒和标注层设置"
+             };
+             if button(
+                 ui,
+-                "Save bar defaults",
++                "保存控制栏默认设置",
+                 save_tint,
+                 Lead::None,
+                 can_save,
+@@ -7346,9 +7346,9 @@ impl BarApp {
+                               save_immediate: &mut bool,
+                               aligned: bool| {
+             if aligned {
+-                row_label(ui, p, "Reasoning");
++                row_label(ui, p, "推理");
+             } else {
+-                ui.label(RichText::new("Reasoning").size(12.0).color(p.muted));
++                ui.label(RichText::new("推理").size(12.0).color(p.muted));
+             }
+             segmented(ui, p, |ui| {
+                 for &effort in REASONING_EFFORTS {
+@@ -7368,9 +7368,9 @@ impl BarApp {
+         };
+         let wide_general = ui.available_width() >= 620.0;
+         ui.horizontal(|ui| {
+-            row_label(ui, p, "Theme");
++            row_label(ui, p, "主题");
+             segmented(ui, p, |ui| {
+-                for (theme, label) in [(BarTheme::Light, "Light"), (BarTheme::Dark, "Dark")] {
++                for (theme, label) in [(BarTheme::Light, "浅色"), (BarTheme::Dark, "深色")] {
+                     let tint = if s.bar_theme == theme {
+                         p.segment_on()
+                     } else {
+@@ -7399,7 +7399,7 @@ impl BarApp {
+         if is_windows_mode {
+             use crate::config::ActionSpeed;
+             ui.horizontal(|ui| {
+-                row_label(ui, p, "Action speed");
++                row_label(ui, p, "操作速度");
+                 segmented(ui, p, |ui| {
+                     for (speed, label) in [
+                         (ActionSpeed::Deliberate, "deliberate"),
+@@ -7429,7 +7429,7 @@ impl BarApp {
+ 
+         // FPS + Timeout
+         ui.horizontal(|ui| {
+-            row_label(ui, p, "Capture FPS");
++            row_label(ui, p, "捕获帧率");
+             let fps_resp = ui.add(
+                 egui::Slider::new(&mut s.fps, 1.0..=30.0)
+                     .step_by(0.5)
+@@ -7443,15 +7443,15 @@ impl BarApp {
+             }
+ 
+             ui.add_space(10.0);
+-            ui.label(RichText::new("Timeout (s)").size(12.0).color(p.muted));
++            ui.label(RichText::new("超时（秒）").size(12.0).color(p.muted));
+             let timeout_resp = ui
+                 .add_sized(
+                     Vec2::new(86.0, 24.0),
+                     TextEdit::singleline(&mut s.timeout_text)
+                         .font(FontId::proportional(12.5))
+-                        .hint_text(RichText::new("Unlimited").color(p.faint)),
++                        .hint_text(RichText::new("不限").color(p.faint)),
+                 )
+-                .on_hover_text("Optional session limit in seconds; leave blank for unlimited");
++                .on_hover_text("会话时长上限（秒），留空表示不限");
+             if timeout_resp.changed() {
+                 *mark_debounced = true;
+             }
+@@ -7462,9 +7462,9 @@ impl BarApp {
+ 
+         if is_windows_mode {
+             ui.horizontal_wrapped(|ui| {
+-                row_label(ui, p, "Local input");
++                row_label(ui, p, "本地输入");
+                 let mut on = s.windows_input_grace_ms > 0;
+-                if toggle_chip(ui, p, &mut on, "Pause while I use the computer", true, false)
++                if toggle_chip(ui, p, &mut on, "我使用电脑时暂停操作", true, false)
+                     .on_hover_text(
+                         "Moving the mouse or typing releases held inputs and skips waiting \
+                          actions. Screen and audio sharing continue. Applies on the next connection.",
+@@ -7485,7 +7485,7 @@ impl BarApp {
+                                 .step_by(250.0)
+                                 .suffix(" ms"),
+                         )
+-                        .on_hover_text("How long you must be idle before new actions run");
++                        .on_hover_text("本机空闲多久后允许执行新操作");
+                     if response.drag_stopped() || (response.changed() && !response.dragged()) {
+                         *save_immediate = true;
+                     } else if response.changed() {
+@@ -7497,22 +7497,22 @@ impl BarApp {
+ 
+         // Defaults row
+         ui.horizontal_wrapped(|ui| {
+-            row_label(ui, p, "Defaults");
+-            if toggle_chip(ui, p, &mut s.auto_connect, "Auto-connect", true, false)
+-                .on_hover_text("Connect immediately when the control bar opens")
++            row_label(ui, p, "默认设置");
++            if toggle_chip(ui, p, &mut s.auto_connect, "自动连接", true, false)
++                .on_hover_text("打开控制栏时立即连接")
+                 .clicked()
+             {
+                 *save_immediate = true;
+             }
+-            if toggle_chip(ui, p, &mut s.overlay, "Overlay", true, false)
+-                .on_hover_text("Enable click-through desktop ink overlay by default")
++            if toggle_chip(ui, p, &mut s.overlay, "标注层", true, false)
++                .on_hover_text("默认启用鼠标可穿透的桌面标注层")
+                 .clicked()
+             {
+                 *save_immediate = true;
+             }
+-            if toggle_chip(ui, p, &mut s.close_to_tray, "Close to tray", true, false)
++            if toggle_chip(ui, p, &mut s.close_to_tray, "关闭时最小化到托盘", true, false)
+                 .on_hover_text(
+-                    "Hide the bar to the system tray instead of quitting when closing (useful with wake-word listening)",
++                    "关闭时隐藏到系统托盘以便继续监听唤醒词",
+                 )
+                 .clicked()
+             {
+@@ -7522,11 +7522,11 @@ impl BarApp {
+                 ui,
+                 p,
+                 &mut s.auto_update,
+-                "Auto-check updates",
++                "自动检查更新",
+                 true,
+                 false,
+             )
+-            .on_hover_text("Automatically check GitHub Releases for newer Freefall versions")
++            .on_hover_text("自动检查 GitHub 上的 Freefall 新版本")
+             .clicked()
+             {
+                 *save_immediate = true;
+@@ -7536,7 +7536,7 @@ impl BarApp {
+                     ui,
+                     p,
+                     &mut s.task_memory,
+-                    "Task memory (beta)",
++                    "任务记忆（测试版）",
+                     true,
+                     false,
+                 )
+@@ -7567,7 +7567,7 @@ impl BarApp {
+         if typewriter_supported {
+             ui.horizontal_wrapped(|ui| {
+                 let mut enabled = s.typewriter.unwrap_or(false);
+-                if toggle_chip(ui, p, &mut enabled, "Typewriter animation", true, false)
++                if toggle_chip(ui, p, &mut enabled, "打字机动画", true, false)
+                     .on_hover_text(
+                         "Reveal reply text progressively on Wayland layer-shell overlays",
+                     )
+@@ -7577,9 +7577,9 @@ impl BarApp {
+                     *save_immediate = true;
+                 }
+                 let (hint, color) = if !s.overlay {
+-                    ("Enable Overlay to see replies.", p.amber)
++                    ("请开启标注层查看回复。", p.amber)
+                 } else {
+-                    ("Show reply text one character at a time.", p.muted)
++                    ("逐字显示回复。", p.muted)
+                 };
+                 ui.label(RichText::new(hint).size(11.5).color(color));
+             });
+@@ -7587,7 +7587,7 @@ impl BarApp {
+ 
+         if self.state.base_opts.mode == Mode::Ios {
+             ui.horizontal(|ui| {
+-                row_label(ui, p, "Phone replies");
++                row_label(ui, p, "手机回复");
+                 segmented(ui, p, |ui| {
+                     for (view, label, hint) in [
+                         (
+@@ -7620,7 +7620,7 @@ impl BarApp {
+ 
+             #[cfg(target_os = "linux")]
+             ui.horizontal(|ui| {
+-                row_label(ui, p, "Phone link");
++                row_label(ui, p, "手机连接");
+                 segmented(ui, p, |ui| {
+                     for (usb, label, hint) in [
+                         (
+@@ -7733,7 +7733,7 @@ impl BarApp {
+                     ui.label(RichText::new(&tv.name).size(12.5).color(p.text));
+                     if button(
+                         ui,
+-                        "Forget TV",
++                        "忘记电视",
+                         p.ghost_tint(),
+                         Lead::None,
+                         webos_idle && !webos_pair_busy,
+@@ -7745,11 +7745,11 @@ impl BarApp {
+                         webos_action = Some(BarAction::WebosForgetTv(tv.id.clone()));
+                     }
+                 } else {
+-                    ui.label(RichText::new("Not paired").size(12.5).color(p.muted));
++                    ui.label(RichText::new("未配对").size(12.5).color(p.muted));
+                 }
+                 if button(
+                     ui,
+-                    "Find TVs",
++                    "查找电视",
+                     p.secondary_tint(),
+                     Lead::None,
+                     webos_idle && !webos_pair_busy,
+@@ -7762,7 +7762,7 @@ impl BarApp {
+                 }
+             });
+             ui.horizontal(|ui| {
+-                row_label(ui, p, "TV address");
++                row_label(ui, p, "电视地址");
+                 let resp = ui
+                     .add_sized(
+                         Vec2::new(260.0, 24.0),
+@@ -7785,7 +7785,7 @@ impl BarApp {
+                     webos_idle && !webos_pair_busy && !s.webos_url.trim().is_empty();
+                 if button(
+                     ui,
+-                    "Pair",
++                    "配对",
+                     p.secondary_tint(),
+                     Lead::None,
+                     can_pair_manual,
+@@ -7799,7 +7799,7 @@ impl BarApp {
+                 }
+             });
+             ui.horizontal(|ui| {
+-                row_label(ui, p, "TV toasts");
++                row_label(ui, p, "电视通知");
+                 segmented(ui, p, |ui| {
+                     for (enabled, label, hint) in [
+                         (
+@@ -7928,7 +7928,7 @@ impl BarApp {
+         }
+         if cfg!(windows) || is_windows_mode {
+             ui.horizontal_wrapped(|ui| {
+-                row_label(ui, p, "Windows monitors");
++                row_label(ui, p, "Windows 显示器");
+                 let primary_active = s.monitors.is_primary_or_focused();
+                 let primary_tint = if primary_active {
+                     p.segment_on()
+@@ -7943,7 +7943,7 @@ impl BarApp {
+                     true,
+                     ButtonSpec::CHIP,
+                 )
+-                .on_hover_text("Share the primary Windows monitor")
++                .on_hover_text("共享 Windows 主显示器")
+                 .clicked()
+                     && !primary_active
+                 {
+@@ -8001,13 +8001,13 @@ impl BarApp {
+ 
+                 if button(
+                     ui,
+-                    "Refresh",
++                    "刷新",
+                     p.ghost_tint(),
+                     Lead::None,
+                     true,
+                     ButtonSpec::GHOST,
+                 )
+-                .on_hover_text("Re-enumerate connected Windows displays")
++                .on_hover_text("重新检测 Windows 显示器")
+                 .clicked()
+                 {
+                     *trigger_refresh_monitors = true;
+@@ -8019,7 +8019,7 @@ impl BarApp {
+ 
+         // Default session context
+         ui.label(
+-            RichText::new("Default session context")
++            RichText::new("默认会话上下文")
+                 .size(12.0)
+                 .color(p.muted),
+         );
+@@ -8029,7 +8029,7 @@ impl BarApp {
+                 .desired_rows(3)
+                 .desired_width(f32::INFINITY)
+                 .hint_text(
+-                    RichText::new("Extra instructions sent with every session…").color(p.faint),
++                    RichText::new("每次会话附带的指令…").color(p.faint),
+                 ),
+         );
+         if ctx_resp.changed() {
+@@ -8052,7 +8052,7 @@ impl BarApp {
+         let session_active = self.state.is_active();
+         ui.horizontal_wrapped(|ui| {
+             ui.label(
+-                RichText::new(format!("Updates (v{CURRENT_VERSION})"))
++                RichText::new(format!("更新（v{CURRENT_VERSION}）"))
+                     .size(12.0)
+                     .color(p.muted),
+             );
+@@ -8066,9 +8066,9 @@ impl BarApp {
+             if button(
+                 ui,
+                 if checking {
+-                    "Checking…"
++                    "检查中…"
+                 } else {
+-                    "Check for updates"
++                    "检查更新"
+                 },
+                 check_tint,
+                 Lead::None,
+@@ -8084,7 +8084,7 @@ impl BarApp {
+             match &update_state {
+                 UpdateUiState::UpToDate { version } => {
+                     ui.label(
+-                        RichText::new(format!("Up to date (v{version})"))
++                        RichText::new(format!("已是最新版本（v{version}）"))
+                             .size(11.5)
+                             .color(p.accent),
+                     );
+@@ -8110,9 +8110,9 @@ impl BarApp {
+                             ButtonSpec::CHIP,
+                         )
+                         .on_hover_text(if enabled {
+-                            "Download, verify SHA-256, and install this update"
++                            "下载更新、核对 SHA-256 并安装"
+                         } else {
+-                            "Stop the active session before updating"
++                            "请先停止当前会话再更新"
+                         })
+                         .clicked()
+                             && let Some(action) = self.state.start_update_install()
+@@ -8193,7 +8193,7 @@ impl BarApp {
+                         );
+                         if let Some(account_id) = &summary.account_id {
+                             ui.label(
+-                                RichText::new(format!("Account ID: {account_id}"))
++                                RichText::new(format!("账号 ID：{account_id}"))
+                                     .size(11.0)
+                                     .monospace()
+                                     .color(p.muted),
+@@ -8219,7 +8219,7 @@ impl BarApp {
+                     }
+                     AuthStatus::SignedOut { reason } => {
+                         ui.label(
+-                            RichText::new("Not signed in")
++                            RichText::new("未登录")
+                                 .size(13.0)
+                                 .strong()
+                                 .color(p.amber),
+@@ -8237,7 +8237,7 @@ impl BarApp {
+                     }
+                     AuthStatus::Unknown => {
+                         ui.label(
+-                            RichText::new("Checking saved credentials…")
++                            RichText::new("正在检查已保存的凭据…")
+                                 .size(12.0)
+                                 .color(p.muted),
+                         );
+@@ -8254,7 +8254,7 @@ impl BarApp {
+                     if action_button(
+                         ui,
+                         p,
+-                        "Sign in with Browser",
++                        "通过浏览器登录",
+                         p.primary_tint(),
+                         true,
+                         ButtonSpec::CHIP,
+@@ -8267,7 +8267,7 @@ impl BarApp {
+                     if action_button(
+                         ui,
+                         p,
+-                        "Use Device Code",
++                        "使用设备码",
+                         p.secondary_tint(),
+                         true,
+                         ButtonSpec::CHIP,
+@@ -8279,7 +8279,7 @@ impl BarApp {
+                     }
+                     if button(
+                         ui,
+-                        "Recheck",
++                        "重新检查",
+                         p.ghost_tint(),
+                         Lead::None,
+                         true,
+@@ -8293,9 +8293,9 @@ impl BarApp {
+                 AuthStatus::SignedIn(summary) => {
+                     if summary.source != AuthSource::Env {
+                         let primary_label = if summary.can_sign_out {
+-                            "Sign in again"
++                            "重新登录"
+                         } else {
+-                            "Sign in with Freefall"
++                            "使用 Freefall 登录"
+                         };
+                         let tint = if summary.expired {
+                             p.primary_tint()
+@@ -8311,7 +8311,7 @@ impl BarApp {
+                         if action_button(
+                             ui,
+                             p,
+-                            "Use Device Code",
++                            "使用设备码",
+                             p.secondary_tint(),
+                             true,
+                             ButtonSpec::CHIP,
+@@ -8325,13 +8325,13 @@ impl BarApp {
+                     if summary.can_sign_out
+                         && button(
+                             ui,
+-                            "Sign out",
++                            "退出登录",
+                             p.ghost_tint(),
+                             Lead::None,
+                             true,
+                             ButtonSpec::CHIP,
+                         )
+-                        .on_hover_text("Remove Freefall's stored sign-in tokens")
++                        .on_hover_text("移除 Freefall 保存的登录令牌")
+                         .clicked()
+                     {
+                         let action = self.state.sign_out();
+@@ -8339,7 +8339,7 @@ impl BarApp {
+                     }
+                     if button(
+                         ui,
+-                        "Recheck",
++                        "重新检查",
+                         p.ghost_tint(),
+                         Lead::None,
+                         true,
+@@ -8353,7 +8353,7 @@ impl BarApp {
+                 AuthStatus::Unknown => {
+                     if button(
+                         ui,
+-                        "Recheck",
++                        "重新检查",
+                         p.ghost_tint(),
+                         Lead::None,
+                         true,
+@@ -8404,13 +8404,13 @@ impl BarApp {
+         }
+         let native_audio = !chrome_transport;
+         ui.horizontal(|ui| {
+-            row_label(ui, p, "Audio defaults");
++            row_label(ui, p, "默认音频设置");
+             let mic_hint = if native_audio {
+-                "Enable microphone by default on Connect"
++                "连接时默认开启麦克风"
+             } else {
+                 "Unavailable with Chromium transport (--transport chrome)"
+             };
+-            if toggle_chip(ui, p, &mut s.mic, "Mic", native_audio, false)
++            if toggle_chip(ui, p, &mut s.mic, "麦克风", native_audio, false)
+                 .on_hover_text(mic_hint)
+                 .clicked()
+                 && native_audio
+@@ -8427,7 +8427,7 @@ impl BarApp {
+                     ui,
+                     p,
+                     &mut s.system_audio,
+-                    "System audio",
++                    "系统音频",
+                     native_audio,
+                     false,
+                 )
+@@ -8443,14 +8443,14 @@ impl BarApp {
+             } else {
+                 "Unavailable with Chromium transport (--transport chrome)"
+             };
+-            if toggle_chip(ui, p, &mut s.play_audio, "Play audio", native_audio, false)
++            if toggle_chip(ui, p, &mut s.play_audio, "播放音频", native_audio, false)
+                 .on_hover_text(play_hint)
+                 .clicked()
+                 && native_audio
+             {
+                 *save_immediate = true;
+             }
+-            if toggle_chip(ui, p, &mut s.speak_labels, "Speak labels", true, false)
++            if toggle_chip(ui, p, &mut s.speak_labels, "朗读标签", true, false)
+                 .on_hover_text("Read ink labels locally (eSpeak NG on Linux, SAPI on Windows)")
+                 .clicked()
+             {
+@@ -8459,12 +8459,12 @@ impl BarApp {
+         });
+ 
+         ui.horizontal(|ui| {
+-            row_label(ui, p, "Audio devices");
++            row_label(ui, p, "音频设备");
+             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                 let label = if loading_devices {
+-                    "Refreshing…"
++                    "正在刷新…"
+                 } else {
+-                    "Refresh"
++                    "刷新"
+                 };
+                 if button(
+                     ui,
+@@ -8474,7 +8474,7 @@ impl BarApp {
+                     !loading_devices,
+                     ButtonSpec::GHOST,
+                 )
+-                .on_hover_text("Re-scan available microphones and speakers")
++                .on_hover_text("重新检测麦克风和扬声器")
+                 .clicked()
+                 {
+                     *refresh_audio = true;
+@@ -8488,7 +8488,7 @@ impl BarApp {
+                 audio_device_picker(
+                     ui,
+                     p,
+-                    "Microphone",
++                    "麦克风",
+                     "settings_mic_device",
+                     combo_width,
+                     &mut s.mic_device,
+@@ -8502,7 +8502,7 @@ impl BarApp {
+         if audio_device_picker(
+             ui,
+             p,
+-            "Speaker",
++            "扬声器",
+             "settings_speaker_device",
+             combo_width,
+             &mut s.speaker_device,
+@@ -8577,7 +8577,7 @@ impl BarApp {
+                     ui,
+                     p,
+                     &mut s.wake_enabled,
+-                    "Enabled by default",
++                    "默认启用",
+                     native_audio,
+                     false,
+                 )
+@@ -8588,7 +8588,7 @@ impl BarApp {
+                     *save_immediate = true;
+                 }
+                 let chimes_hint = if native_audio {
+-                    "Play local chimes when wake/stop phrases trigger"
++                    "触发唤醒或停止短语时播放本地提示音"
+                 } else {
+                     "Unavailable with Chromium transport (--transport chrome)"
+                 };
+@@ -8596,7 +8596,7 @@ impl BarApp {
+                     ui,
+                     p,
+                     &mut s.wake_chimes,
+-                    "Audio chimes",
++                    "提示音",
+                     native_audio,
+                     false,
+                 )
+@@ -8607,7 +8607,7 @@ impl BarApp {
+                     *save_immediate = true;
+                 }
+                 ui.add_space(8.0);
+-                ui.label(RichText::new("Threshold").size(12.0).color(p.muted));
++                ui.label(RichText::new("阈值").size(12.0).color(p.muted));
+                 let thr_resp = ui.add(
+                     egui::Slider::new(&mut s.wake_threshold, 0.05..=0.95)
+                         .step_by(0.01)
+@@ -8624,7 +8624,7 @@ impl BarApp {
+ 
+             ui.columns(2, |cols| {
+                 cols[0].label(
+-                    RichText::new("Start phrases (one per line)")
++                    RichText::new("唤醒短语（每行一个）")
+                         .size(11.5)
+                         .color(p.muted),
+                 );
+@@ -8643,7 +8643,7 @@ impl BarApp {
+                 }
+ 
+                 cols[1].label(
+-                    RichText::new("Stop phrases (one per line)")
++                    RichText::new("停止短语（每行一个）")
+                         .size(11.5)
+                         .color(p.muted),
+                 );
+@@ -8663,12 +8663,12 @@ impl BarApp {
+             });
+ 
+             ui.horizontal(|ui| {
+-                row_label(ui, p, "Model dir");
++                row_label(ui, p, "模型目录");
+                 let dir_resp = ui.add_sized(
+                     Vec2::new(ui.available_width(), 24.0),
+                     TextEdit::singleline(&mut s.wake_model_dir)
+                         .font(FontId::proportional(12.0))
+-                        .hint_text(RichText::new("Default offline model cache").color(p.faint)),
++                        .hint_text(RichText::new("默认离线模型缓存").color(p.faint)),
+                 );
+                 if native_audio && dir_resp.changed() {
+                     *mark_debounced = true;
+@@ -8685,7 +8685,7 @@ impl BarApp {
+ 
+         if s.actions.is_empty() {
+             ui.label(
+-                RichText::new("No local @ff actions configured yet.")
++                RichText::new("尚未配置本地 @ff 操作。")
+                     .size(12.0)
+                     .color(p.muted),
+             );
+@@ -8722,7 +8722,7 @@ impl BarApp {
+                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                 if button(
+                                     ui,
+-                                    "Remove",
++                                    "移除",
+                                     p.ghost_tint(),
+                                     Lead::None,
+                                     true,
+@@ -8734,7 +8734,7 @@ impl BarApp {
+                                 }
+                                 if button(
+                                     ui,
+-                                    "Edit",
++                                    "编辑",
+                                     p.ghost_tint(),
+                                     Lead::None,
+                                     true,
+@@ -8760,9 +8760,9 @@ impl BarApp {
+         }
+ 
+         let heading = if let Some(editing) = &s.editing_action {
+-            format!("Edit @ff {editing}")
++            format!("编辑 @ff {editing}")
+         } else {
+-            "Add @ff action".to_owned()
++            "添加 @ff 操作".to_owned()
+         };
+         ui.label(RichText::new(heading).size(12.0).color(p.muted));
+ 
+@@ -8778,15 +8778,15 @@ impl BarApp {
+                 TextEdit::singleline(&mut s.action_description)
+                     .font(FontId::proportional(12.0))
+                     .hint_text(
+-                        RichText::new("One-line description shown to Skydive").color(p.faint),
++                        RichText::new("向 Skydive 展示的单行说明").color(p.faint),
+                     ),
+             );
+         });
+         ui.horizontal(|ui| {
+             let btn_label = if s.editing_action.is_some() {
+-                "Update"
++                "更新"
+             } else {
+-                "Add"
++                "添加"
+             };
+             let has_draft = !s.action_name.trim().is_empty()
+                 && !s.action_description.trim().is_empty()
+@@ -8795,7 +8795,7 @@ impl BarApp {
+                 if s.editing_action.is_some()
+                     && button(
+                         ui,
+-                        "Cancel",
++                        "取消",
+                         p.ghost_tint(),
+                         Lead::None,
+                         true,
+@@ -8852,11 +8852,11 @@ impl BarApp {
+ 
+         ui.horizontal(|ui| {
+             let (run_label, run_tint, run_lead) = if running {
+-                ("Checking…", p.warning_tint(), Lead::Spinner)
++                ("检查中…", p.warning_tint(), Lead::Spinner)
+             } else if has_report {
+-                ("Refresh", p.primary_tint(), Lead::None)
++                ("刷新", p.primary_tint(), Lead::None)
+             } else {
+-                ("Run check", p.primary_tint(), Lead::None)
++                ("开始检查", p.primary_tint(), Lead::None)
+             };
+             if button(
+                 ui,
+@@ -8874,14 +8874,14 @@ impl BarApp {
+                 run_clicked = true;
+             }
+ 
+-            let copy_label = if copied { "Copied" } else { "Copy diagnostics" };
++            let copy_label = if copied { "已复制" } else { "复制诊断信息" };
+             let copy_tint = if copied {
+                 p.ok_tint()
+             } else {
+                 p.secondary_tint()
+             };
+             if action_button(ui, p, copy_label, copy_tint, has_report, ButtonSpec::CHIP)
+-                .on_hover_text("Copy redacted diagnostics report for bug reports")
++                .on_hover_text("复制已脱敏的诊断报告以反馈问题")
+                 .clicked()
+             {
+                 copy_clicked = true;
+@@ -8890,9 +8890,9 @@ impl BarApp {
+             if has_report {
+                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                     let details_label = if self.state.diagnostics.show_details {
+-                        "Hide details"
++                        "隐藏详情"
+                     } else {
+-                        "All details"
++                        "显示详情"
+                     };
+                     if button(
+                         ui,
+@@ -8920,7 +8920,7 @@ impl BarApp {
+ 
+         let Some(report) = &self.state.diagnostics.report else {
+             let msg = if self.state.diagnostics.running {
+-                "Running local diagnostics and account checks…"
++                "正在检查本机环境和账号…"
+             } else {
+                 "Checks display & overlay support, helper binaries, local tools, wake-word model cache, and ChatGPT/Skydive account availability. No WebRTC session is started."
+             };
+@@ -8930,10 +8930,10 @@ impl BarApp {
+ 
+         let summary_rows = report.summary_rows();
+         let groups = [
+-            "Display & Overlay",
+-            "Helpers & Tools",
+-            "Wake model",
+-            "Auth & Account",
++            "显示与标注",
++            "辅助工具",
++            "唤醒模型",
++            "认证与账号",
+         ];
+         for group in groups {
+             let rows: Vec<_> = summary_rows.iter().filter(|r| r.group == group).collect();
+@@ -9025,14 +9025,14 @@ impl BarApp {
+         let p = &self.palette;
+         match self.state.connection {
+             ConnectionState::Connected if self.state.local_input => {
+-                ("Paused while you work", p.amber)
++                ("你操作时已暂停", p.amber)
+             }
+-            ConnectionState::Connected if self.state.mic_wave_active() => ("Listening", p.ok),
+-            ConnectionState::Connected => ("Connected", p.ok),
+-            ConnectionState::Connecting => ("Connecting", p.amber),
+-            ConnectionState::Demo => ("Preview", p.text),
++            ConnectionState::Connected if self.state.mic_wave_active() => ("监听中", p.ok),
++            ConnectionState::Connected => ("已连接", p.ok),
++            ConnectionState::Connecting => ("连接中", p.amber),
++            ConnectionState::Demo => ("预览", p.text),
+             ConnectionState::Disconnected if self.state.wake_word && self.state.wake_ready => {
+-                ("Wake word on", p.ok)
++                ("语音唤醒已开启", p.ok)
+             }
+             ConnectionState::Disconnected => (self.mode_badge(), p.muted),
+         }
+@@ -9639,7 +9639,7 @@ fn audio_device_picker(
+             .selected_text(RichText::new(&selected_text).size(12.0).color(text_color))
+             .show_ui(ui, |ui| {
+                 if ui
+-                    .selectable_label(selected.is_none(), "System default")
++                    .selectable_label(selected.is_none(), "系统默认")
+                     .clicked()
+                     && selected.is_some()
+                 {
+@@ -9908,11 +9908,11 @@ fn overlay_eye_button(ui: &mut egui::Ui, p: &Palette, visible: bool) -> egui::Re
+     let (tint, hint, label) = if visible {
+         (
+             p.accent_tint(),
+-            "Hide overlay ink without erasing drawings",
+-            "Hide ink",
++            "隐藏标注并保留绘制内容",
++            "隐藏标注",
+         )
+     } else {
+-        (p.warning_tint(), "Show hidden overlay ink", "Show ink")
++        (p.warning_tint(), "显示已隐藏的标注", "显示标注")
+     };
+     let response = button_raw(ui, "", tint, Lead::Eye { visible }, true, ButtonSpec::CLOSE);
+     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, visible, label));
+@@ -9944,8 +9944,8 @@ fn mic_button(ui: &mut egui::Ui, p: &Palette, state: &BarState, level: f32) -> e
+         Lead::Mic { on }
+     };
+     let hint = match (state.is_active(), state.live_mic) {
+-        (true, Some(true)) => "Mute the microphone",
+-        (true, Some(false)) => "Unmute the microphone",
++        (true, Some(true)) => "麦克风静音",
++        (true, Some(false)) => "取消麦克风静音",
+         (true, None) => {
+             if state.mic {
+                 "Microphone turns on at the next Connect"
+@@ -9964,7 +9964,7 @@ fn mic_button(ui: &mut egui::Ui, p: &Palette, state: &BarState, level: f32) -> e
+         (false, _) => "Microphone off for the next session (click to turn on)",
+     };
+     let response = button_raw(ui, "", tint, lead, true, ButtonSpec::CLOSE);
+-    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, "Mic"));
++    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, "麦克风"));
+     response.on_hover_text(hint)
+ }
+ 
+@@ -10017,8 +10017,8 @@ fn disclosure_progress_with_enabled(
+ fn primary_session_button(ui: &mut egui::Ui, p: &Palette, state: &BarState) -> egui::Response {
+     if state.connection == ConnectionState::Disconnected {
+         if state.sign_in.is_in_progress() {
+-            return round_button(ui, p.secondary_tint(), Lead::Spinner, "Cancel")
+-                .on_hover_text("Cancel ChatGPT sign-in");
++            return round_button(ui, p.secondary_tint(), Lead::Spinner, "取消")
++                .on_hover_text("取消 ChatGPT 登录");
+         }
+         if state.history.busy() {
+             return round_button_enabled(
+@@ -10026,20 +10026,20 @@ fn primary_session_button(ui: &mut egui::Ui, p: &Palette, state: &BarState) -> e
+                 p.secondary_tint(),
+                 Lead::Spinner,
+                 false,
+-                "Local history",
++                "本地历史",
+             )
+-            .on_disabled_hover_text("Wait for local history before connecting");
++            .on_disabled_hover_text("连接前等待本地历史加载");
+         }
+         if state.needs_sign_in() {
+             return button(
+                 ui,
+-                "Sign in",
++                "登录",
+                 p.primary_tint(),
+                 Lead::None,
+                 true,
+                 ButtonSpec::ACTION,
+             )
+-            .on_hover_text("Sign in with ChatGPT to connect");
++            .on_hover_text("登录 ChatGPT 后连接");
+         }
+     }
+     session_button(ui, p, state.connection, state.expanded)
+@@ -10053,25 +10053,25 @@ fn session_button(
+ ) -> egui::Response {
+     let (label, tint, lead, hint) = match state {
+         ConnectionState::Disconnected => (
+-            "Connect",
++            "连接",
+             p.primary_tint(),
+             Lead::Start,
+-            "Start a Skydive session",
++            "开始 Skydive 会话",
+         ),
+         ConnectionState::Connecting => (
+-            "Cancel",
++            "取消",
+             p.secondary_tint(),
+             Lead::Spinner,
+-            "Cancel the connection",
++            "取消连接",
+         ),
+         ConnectionState::Connected => (
+-            "Stop",
++            "停止",
+             p.danger_tint(),
+             Lead::Stop,
+             "Stop the session, release input and clear the overlay (Esc twice)",
+         ),
+         ConnectionState::Demo => (
+-            "Stop",
++            "停止",
+             p.danger_tint(),
+             Lead::Stop,
+             "Stop the local overlay preview",
+@@ -11077,7 +11077,7 @@ mod tests {
+         let action = state.handle_escape(t0 + Duration::from_millis(300));
+         assert_eq!(action, Some(BarAction::EmergencyStop));
+         assert_eq!(state.connection, ConnectionState::Disconnected);
+-        assert!(state.status_line.contains("Emergency stop"));
++        assert!(state.status_line.contains("紧急停止"));
+     }
+ 
+     #[test]
+@@ -11110,7 +11110,7 @@ mod tests {
+         state.apply_event(SessionEvent::ActionsPaused(false));
+         assert_eq!(state.toggle_actions(), Some(BarAction::PauseActions(true)));
+         assert_eq!(
+-            state.trigger_emergency_stop("Stop"),
++            state.trigger_emergency_stop("停止"),
+             BarAction::EmergencyStop
+         );
+         state.apply_event(SessionEvent::State(ConnectionState::Connected));
+@@ -11131,13 +11131,13 @@ mod tests {
+         assert_eq!(state.logs.back().unwrap().kind, LogKind::Reply);
+ 
+         state.apply_event(SessionEvent::Status {
+-            text: "Safety check…".into(),
++            text: "安全检查中…".into(),
+             tone: Tone::Warning,
+         });
+         assert_eq!(state.logs.back().unwrap().kind, LogKind::Warning);
+ 
+         state.apply_event(SessionEvent::Cleared);
+-        assert_eq!(state.status_line, "Overlay cleared");
++        assert_eq!(state.status_line, "已清除标注");
+ 
+         for i in 0..120 {
+             state.push_log(LogKind::Status, format!("entry-{i}"));
+@@ -11159,20 +11159,20 @@ mod tests {
+         assert_eq!(state.toggle_wake_word(true), BarAction::SetWakeWord(true));
+         assert!(state.wake_word);
+         assert!(!state.wake_ready);
+-        assert!(state.status_line.contains("Starting wake-word"));
++        assert!(state.status_line.contains("正在启动语音唤醒"));
+ 
+         state.apply_bar_event(BarEvent::WakeStatus {
+             listening: true,
+-            text: "Listening locally for “hey freefall”".into(),
++            text: "正在本机监听“hey freefall”".into(),
+         });
+         assert!(state.wake_ready);
+-        assert_eq!(state.status_line, "Listening locally for “hey freefall”");
++        assert_eq!(state.status_line, "正在本机监听“hey freefall”");
+ 
+         // Connecting and disconnecting restores standby status while wake_word stays enabled.
+         state.apply_event(SessionEvent::State(ConnectionState::Connected));
+-        assert_eq!(state.status_line, "Connected to Skydive");
++        assert_eq!(state.status_line, "已连接 Skydive");
+         state.apply_event(SessionEvent::State(ConnectionState::Disconnected));
+-        assert_eq!(state.status_line, "Listening locally for “hey freefall”");
++        assert_eq!(state.status_line, "正在本机监听“hey freefall”");
+ 
+         // Listener failure resets the toggle off cleanly and surfaces the error.
+         state.apply_bar_event(BarEvent::WakeError("missing pacat".into()));
+@@ -11199,7 +11199,7 @@ mod tests {
+         opts.load_session_config()?;
+         let state = BarState::new(opts);
+         assert!(state.wake_word);
+-        assert!(state.status_line.contains("Starting wake-word"));
++        assert!(state.status_line.contains("正在启动语音唤醒"));
+         Ok(())
+     }
+ 
+@@ -11273,12 +11273,12 @@ mod tests {
+         };
+         let width = app.target_bar_width();
+         app.state.apply_event(SessionEvent::LocalInput(true));
+-        assert!(text(&mut app).contains("Paused for you…"));
++        assert!(text(&mut app).contains("已为你暂停…"));
+         assert_eq!(app.target_bar_width(), width);
+         app.state.expanded = true;
+-        assert!(text(&mut app).contains("Paused while you work"));
++        assert!(text(&mut app).contains("你操作时已暂停"));
+         app.state.apply_event(SessionEvent::LocalInput(false));
+-        assert!(text(&mut app).contains("Listening"));
++        assert!(text(&mut app).contains("监听中"));
+         app.state.apply_event(SessionEvent::LocalInput(true));
+         app.state.on_session_disconnected(true);
+         assert!(!app.state.local_input);
+@@ -12228,7 +12228,7 @@ mod tests {
+         let mut opts = Options::parse_from(["freefall", "--mode", "windows", "--bar"]);
+         opts.load_session_config_in(Some(dir.path()))?;
+         let mut state = BarState::new(opts);
+-        assert_eq!(state.windows_monitor_chip_label(), "Monitor: Primary");
++        assert_eq!(state.windows_monitor_chip_label(), "显示器：主屏");
+ 
+         state.apply_bar_event(BarEvent::WindowsMonitors(vec![
+             WindowsMonitorInfo {
+@@ -12254,11 +12254,11 @@ mod tests {
+         // Cycle: Primary -> DISPLAY1 -> DISPLAY2 -> All -> Primary.
+         let _ = state.cycle_windows_monitor();
+         assert_eq!(state.monitors, Monitors::Select("DISPLAY1".into()));
+-        assert_eq!(state.windows_monitor_chip_label(), "Monitor: #1 DISPLAY1");
++        assert_eq!(state.windows_monitor_chip_label(), "显示器：#1 DISPLAY1");
+ 
+         let _ = state.cycle_windows_monitor();
+         assert_eq!(state.monitors, Monitors::Select("DISPLAY2".into()));
+-        assert_eq!(state.windows_monitor_chip_label(), "Monitor: #2 DISPLAY2");
++        assert_eq!(state.windows_monitor_chip_label(), "显示器：#2 DISPLAY2");
+         assert_eq!(
+             state.session_options(None).monitors(),
+             Monitors::Select("DISPLAY2".into())
+@@ -12266,7 +12266,7 @@ mod tests {
+ 
+         let _ = state.cycle_windows_monitor();
+         assert_eq!(state.monitors, Monitors::All);
+-        assert_eq!(state.windows_monitor_chip_label(), "Monitors: All (2)");
++        assert_eq!(state.windows_monitor_chip_label(), "全部显示器（2）");
+ 
+         let _ = state.cycle_windows_monitor();
+         assert_eq!(state.monitors, Monitors::Primary);
+@@ -12720,7 +12720,7 @@ mod tests {
+         state.apply_event(SessionEvent::State(ConnectionState::Demo));
+         state.apply_bar_event(BarEvent::LiveOverlay(Some(false)));
+         assert!(!state.overlay_visible());
+-        let _ = state.trigger_emergency_stop("Emergency stop");
++        let _ = state.trigger_emergency_stop("紧急停止");
+         assert_eq!(state.live_overlay, None);
+         assert!(state.overlay_visible());
+     }
+@@ -12742,7 +12742,7 @@ mod tests {
+         assert_eq!(state.mic_level, 0.0, "not ready yet");
+         state.apply_bar_event(BarEvent::WakeStatus {
+             listening: true,
+-            text: "Listening locally for “hey freefall”".into(),
++            text: "正在本机监听“hey freefall”".into(),
+         });
+         assert!(state.mic_listening());
+         state.apply_bar_event(BarEvent::WakeMicLevel(0.55));
+@@ -12850,7 +12850,7 @@ mod tests {
+         let creds = crate::auth::Credentials::new(secret, None, crate::auth::AuthSource::Env);
+         let mut report = ProbeReport {
+             sections: vec![crate::protocol::ProbeSection {
+-                title: "Account".into(),
++                title: "账号".into(),
+                 key_width: 16,
+                 checks: vec![crate::protocol::ProbeCheck::new(
+                     "wham/usage",
+@@ -12904,7 +12904,7 @@ mod tests {
+         state.push_log(LogKind::User, "You: Open https://example.com");
+         state.apply_event(SessionEvent::Reply("Opened https://example.com".into()));
+         state.apply_event(SessionEvent::Status {
+-            text: "Checking overlay…".into(),
++            text: "正在检查标注层…".into(),
+             tone: Tone::Warning,
+         });
+         state.apply_event(SessionEvent::Log("Backend error: socket closed".into()));
+@@ -13327,12 +13327,12 @@ mod tests {
+         })));
+         state.apply_event(SessionEvent::ConfirmPrompt(None));
+         assert!(state.pending_confirm.is_none());
+-        assert_eq!(state.status_line, "Connected to Skydive");
++        assert_eq!(state.status_line, "已连接 Skydive");
+ 
+         // Esc Esc emergency stop clears pending prompt and stops session.
+         state.apply_event(SessionEvent::ConfirmPrompt(Some(ConfirmRequest {
+             command_id: "cmd_4".into(),
+-            title: "Emergency stop".into(),
++            title: "紧急停止".into(),
+             detail: None,
+         })));
+         let t0 = Instant::now();
+@@ -13349,7 +13349,7 @@ mod tests {
+         state.apply_event(SessionEvent::State(ConnectionState::Connected));
+         state.apply_event(SessionEvent::ConfirmPrompt(Some(ConfirmRequest {
+             command_id: "cmd_5".into(),
+-            title: "Disconnect cleanup".into(),
++            title: "断开后清理".into(),
+             detail: None,
+         })));
+         state.apply_event(SessionEvent::State(ConnectionState::Disconnected));
+@@ -13428,7 +13428,7 @@ mod tests {
+         // Background auth check reports signed out.
+         state.apply_bar_event(BarEvent::AuthStatus(AuthStatus::SignedOut { reason: None }));
+         assert!(state.needs_sign_in());
+-        assert_eq!(state.status_line, "Sign in with ChatGPT to connect");
++        assert_eq!(state.status_line, "登录 ChatGPT 后连接");
+ 
+         // Submitting a prompt while signed out keeps the draft and starts sign-in.
+         state.prompt_draft = "Highlight the Save button".into();
+@@ -13532,10 +13532,10 @@ mod tests {
+ 
+         // Sign-out dispatches SignOut action and clears local state cleanly.
+         assert_eq!(state.sign_out(), BarAction::SignOut);
+-        assert_eq!(state.status_line, "Signing out…");
++        assert_eq!(state.status_line, "正在退出…");
+         state.apply_bar_event(BarEvent::AuthStatus(AuthStatus::SignedOut { reason: None }));
+         assert!(state.needs_sign_in());
+-        assert_eq!(state.status_line, "Sign in with ChatGPT to connect");
++        assert_eq!(state.status_line, "登录 ChatGPT 后连接");
+     }
+ 
+     #[test]
+@@ -13736,7 +13736,7 @@ mod tests {
+                 ..Default::default()
+             };
+             let mut output = ctx.run_ui(input, |ui| {
+-                let resp = app.prompt_field(ui, "Ask Skydive…", false);
++                let resp = app.prompt_field(ui, "向 Skydive 提问…", false);
+                 if request_focus {
+                     resp.request_focus();
+                 }
+@@ -14278,7 +14278,7 @@ mod tests {
+         );
+ 
+         // Short status that fits without truncation does not show a redundant tooltip.
+-        let (short_count, _) = run_hover_case("Connected", BAR_WIDTH_COMPACT);
++        let (short_count, _) = run_hover_case("已连接", BAR_WIDTH_COMPACT);
+         assert_eq!(
+             short_count, 0,
+             "non-truncated status must not show a hover tooltip"
+@@ -14365,7 +14365,7 @@ mod tests {
+                         ..Default::default()
+                     },
+                     |ui| {
+-                        let resp = app.prompt_field(ui, "Ask Skydive…", false);
++                        let resp = app.prompt_field(ui, "向 Skydive 提问…", false);
+                         if focus {
+                             resp.request_focus();
+                         }
+@@ -14788,7 +14788,7 @@ mod tests {
+     fn collapsed_prompt_fits_hint_in_all_states() {
+         let ctx = egui::Context::default();
+         crate::fonts::install(&ctx);
+-        let hint = "Ask Skydive…";
++        let hint = "向 Skydive 提问…";
+         let hint_width = ctx.fonts_mut(|f| {
+             f.layout_no_wrap(hint.to_owned(), FontId::proportional(14.5), Color32::WHITE)
+                 .size()
+diff --git a/src/bar/accounts.rs b/src/bar/accounts.rs
+index 3020ddc..76d30b4 100644
+--- a/src/bar/accounts.rs
++++ b/src/bar/accounts.rs
+@@ -62,7 +62,7 @@ impl BarApp {
+         let mut focus_name = false;
+         ui.add_enabled_ui(idle, |ui| {
+             ui.horizontal_wrapped(|ui| {
+-                ui.label(RichText::new("Profile").size(12.).color(p.muted));
++                ui.label(RichText::new("配置档案").size(12.).color(p.muted));
+                 let mut selected = accounts.current.clone();
+                 egui::ComboBox::from_id_salt("account_profile")
+                     .width(190.)
+@@ -80,7 +80,7 @@ impl BarApp {
+                         }
+                     })
+                     .response
+-                    .on_hover_text("Use this profile for future connections and wake starts");
++                    .on_hover_text("后续连接和唤醒时使用此档案");
+                 if selected != accounts.current {
+                     action = Some(AccountEdit::Select(selected));
+                 }
+@@ -102,7 +102,7 @@ impl BarApp {
+                     if accounts.current.is_some()
+                         && button(
+                             ui,
+-                            "Remove",
++                            "移除",
+                             p.ghost_tint(),
+                             Lead::None,
+                             true,
+@@ -119,7 +119,7 @@ impl BarApp {
+             if editor.confirming {
+                 ui.label(
+                     RichText::new(format!(
+-                        "Remove “{}” and its saved sign-in from this device?",
++                        "从此设备移除“{}”及其保存的登录信息？",
+                         accounts.label()
+                     ))
+                     .color(p.amber)
+@@ -131,7 +131,7 @@ impl BarApp {
+                     if let Some(name) = &mut editor.name {
+                         let input = ui.add(
+                             TextEdit::singleline(name)
+-                                .hint_text("Profile name, e.g. Work")
++                                .hint_text("档案名称，例如“工作”")
+                                 .char_limit(40)
+                                 .desired_width(210.),
+                         );
+@@ -143,7 +143,7 @@ impl BarApp {
+                         let create = action_button(
+                             ui,
+                             p,
+-                            "Create",
++                            "创建",
+                             p.primary_tint(),
+                             !name.trim().is_empty(),
+                             ButtonSpec::CHIP,
+@@ -153,7 +153,7 @@ impl BarApp {
+                         }
+                     } else if button(
+                         ui,
+-                        "Remove and use Default",
++                        "移除并使用默认档案",
+                         p.warning_tint(),
+                         Lead::None,
+                         true,
+@@ -165,7 +165,7 @@ impl BarApp {
+                     }
+                     if button(
+                         ui,
+-                        "Cancel",
++                        "取消",
+                         p.ghost_tint(),
+                         Lead::None,
+                         true,
+@@ -288,7 +288,7 @@ impl BarApp {
+         let checking = self.state.profile_usage.checking();
+         if button(
+             ui,
+-            if checking { "Checking…" } else { "Check all profiles" },
++            if checking { "检查中…" } else { "检查所有档案" },
+             p.ghost_tint(),
+             Lead::None,
+             !checking,
+@@ -310,7 +310,7 @@ impl BarApp {
+             ui.horizontal_wrapped(|ui| {
+                 ui.label(RichText::new(name).size(12.).strong());
+                 let (text, color) = match &row.reading {
+-                    None => ("Checking…".to_owned(), p.muted),
++                    None => ("检查中…".to_owned(), p.muted),
+                     Some((Err(failure), _)) => (failure.to_string(), p.amber),
+                     Some((Ok(usage), checked)) => {
+                         ui.ctx().request_repaint_after(Duration::from_secs(30));
+diff --git a/src/bar/history.rs b/src/bar/history.rs
+index edd828a..62c5d4e 100644
+--- a/src/bar/history.rs
++++ b/src/bar/history.rs
+@@ -122,12 +122,12 @@ impl BarApp {
+         ui.horizontal_wrapped(|ui| {
+             if !open {
+                 refresh = ui
+-                    .add_enabled(!browser.busy(), egui::Button::new("Local history"))
+-                    .on_hover_text("Show saved task previews. This may refresh your login.")
++                    .add_enabled(!browser.busy(), egui::Button::new("本地历史"))
++                    .on_hover_text("显示保存的任务预览，可能刷新登录状态。")
+                     .clicked();
+                 return;
+             }
+-            close = ui.button("Back to notes").clicked();
++            close = ui.button("返回备注").clicked();
+             ui.label(if self.state.base_opts.mode == Mode::Sandbox {
+                 "Sandbox"
+             } else {
+@@ -137,7 +137,7 @@ impl BarApp {
+             if browser.pending.is_some() {
+                 ui.spinner();
+             } else {
+-                refresh = ui.button("Reload").clicked();
++                refresh = ui.button("重新加载").clicked();
+             }
+         });
+         if close {
+@@ -152,7 +152,7 @@ impl BarApp {
+                 .add(
+                     TextEdit::singleline(&mut browser.query)
+                         .id_salt(("history_query", browser.view))
+-                        .hint_text("Search previews")
++                        .hint_text("搜索预览")
+                         .char_limit(128),
+                 )
+                 .changed()
+@@ -178,9 +178,9 @@ impl BarApp {
+                 ui.ctx().request_repaint();
+             } else if count == 0 {
+                 ui.label(if all {
+-                    "No local history"
++                    "暂无本地历史"
+                 } else {
+-                    "No matching previews"
++                    "没有匹配的预览"
+                 });
+             }
+             ScrollArea::vertical()
+@@ -197,13 +197,13 @@ impl BarApp {
+                                 ui.monospace((index + 1).to_string());
+                                 if !list.pending {
+                                     if browser.confirm == Some(index) {
+-                                        if ui.button("Cancel").clicked() {
++                                        if ui.button("取消").clicked() {
+                                             browser.confirm = None;
+                                         }
+-                                        if ui.button("Delete locally").clicked() {
++                                        if ui.button("在本机删除").clicked() {
+                                             remove = Some(list.deletion(index));
+                                         }
+-                                    } else if ui.button("Delete…").clicked() {
++                                    } else if ui.button("删除…").clicked() {
+                                         browser.confirm = Some(index);
+                                     }
+                                 }
+@@ -231,7 +231,7 @@ mod tests {
+         Listing {
+             fingerprint: [1; 32],
+             pending: false,
+-            rows: vec![("Task", "private title".into())],
++            rows: vec![("任务", "private title".into())],
+         }
+     }
+ 
+diff --git a/src/bar/planner.rs b/src/bar/planner.rs
+index 77aab1c..c091728 100644
+--- a/src/bar/planner.rs
++++ b/src/bar/planner.rs
+@@ -9,7 +9,7 @@ fn review_timing(
+     mark_debounced: &mut bool,
+ ) {
+     ui.horizontal(|ui| {
+-        ui.label(RichText::new("Review every").size(12.0).color(p.muted));
++        ui.label(RichText::new("检查间隔").size(12.0).color(p.muted));
+         *mark_debounced |= ui
+             .add(
+                 egui::DragValue::new(interval)
+@@ -17,7 +17,7 @@ fn review_timing(
+                     .update_while_editing(false)
+                     .suffix(" s"),
+             )
+-            .on_hover_text("Drag or type 5–3600 seconds. Changes apply live.")
++            .on_hover_text("拖动或输入 5–3600 秒，立即生效。")
+             .changed();
+         for (secs, label) in [
+             (5, "5 s"),
+@@ -34,11 +34,11 @@ fn review_timing(
+     *save_immediate |= ui
+         .checkbox(
+             reports,
+-            "Review sooner when Skydive reports progress (5 s minimum)",
++            "Skydive 汇报进度后提前检查（最短 5 秒）",
+         )
+         .changed();
+     ui.label(
+-        RichText::new("Timing changes apply live. For a fixed interval, turn off earlier reviews. Typed corrections still take effect immediately.")
++        RichText::new("间隔调整立即生效。需要固定间隔时，请关闭提前检查。手动输入的修正始终立即生效。")
+             .size(12.0)
+             .color(p.muted),
+     );
+@@ -53,19 +53,19 @@ impl BarApp {
+         let mut edit = false;
+         ui.horizontal(|ui| {
+             edit = ui
+-                .link(RichText::new("Planner").size(12.0).strong().color(p.accent))
+-                .on_hover_text("Open the Planner pane")
++                .link(RichText::new("任务规划").size(12.0).strong().color(p.accent))
++                .on_hover_text("打开任务规划面板")
+                 .clicked();
+             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                 self.planner_pause_button(ui, status.paused);
+                 let interval = format!("{} s", status.interval_seconds);
+                 let hint = if status.review_on_report {
+-                    "Reports can trigger earlier reviews."
++                    "收到报告可提前检查。"
+                 } else {
+-                    "Reports wait for the scheduled review."
++                    "按计划时间检查报告。"
+                 };
+                 edit |= action_button(ui, &p, &interval, p.ghost_tint(), true, ButtonSpec::CHIP)
+-                    .on_hover_text(format!("Review every {interval}. {hint} Click to change."))
++                    .on_hover_text(format!("每 {interval} 检查一次。{hint} 点击修改。"))
+                     .clicked();
+                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                     let latest = status.activity.as_ref().and_then(|activity| {
+@@ -103,73 +103,73 @@ impl BarApp {
+     ) {
+         let planner = &mut self.state.settings.planner;
+         ui.label(
+-            RichText::new("A parent Codex model receives your text, reviews shared frames and directs Skydive. Each turn uses additional account quota.")
++            RichText::new("上级 Codex 模型接收你的文字、查看共享画面并指挥 Skydive。每轮都会额外消耗账号额度。")
+                 .size(12.5)
+                 .color(p.text),
+         );
+         ui.horizontal(|ui| {
+-            if toggle_chip(ui, p, &mut planner.enabled, "Direct Skydive", true, false).clicked() {
++            if toggle_chip(ui, p, &mut planner.enabled, "启用上级指挥", true, false).clicked() {
+                 *save_immediate = true;
+             }
+             ui.label(
+-                RichText::new("Mode, model, speed and prompt apply on the next connection.")
++                RichText::new("模式、模型、速度和提示词在下次连接时生效。")
+                     .size(12.0)
+                     .color(p.muted),
+             );
+         });
+         ui.horizontal(|ui| {
+-            ui.label(RichText::new("Planner mode").size(12.0).color(p.muted));
++            ui.label(RichText::new("规划模式").size(12.0).color(p.muted));
+             *save_immediate |= ui
+-                .selectable_value(&mut planner.mode, PlannerMode::Step, "Step")
+-                .on_hover_text("Wait for a new directive after completing each objective.")
++                .selectable_value(&mut planner.mode, PlannerMode::Step, "单步")
++                .on_hover_text("每个目标完成后等待新指令。")
+                 .changed();
+             *save_immediate |= ui
+-                .selectable_value(&mut planner.mode, PlannerMode::Continuous, "Continuous")
++                .selectable_value(&mut planner.mode, PlannerMode::Continuous, "连续")
+                 .on_hover_text(
+-                    "The parent manages strategy. Skydive handles short-term orders and timing.",
++                    "上级模型制定策略，Skydive 负责短期指令和执行时机。",
+                 )
+                 .changed();
+         });
+         ui.horizontal(|ui| {
+-            ui.label(RichText::new("Parent tools").size(12.0).color(p.muted));
++            ui.label(RichText::new("上级工具权限").size(12.0).color(p.muted));
+             *save_immediate |= ui
+-                .selectable_value(&mut planner.tools, PlannerTools::Limited, "Limited")
+-                .on_hover_text("Review shared frames and direct Skydive.")
++                .selectable_value(&mut planner.tools, PlannerTools::Limited, "受限")
++                .on_hover_text("查看共享画面并指挥 Skydive。")
+                 .changed();
+             *save_immediate |= ui
+-                .selectable_value(&mut planner.tools, PlannerTools::Full, "Full access")
+-                .on_hover_text("Use local Codex with live search, configured tools and unrestricted commands without approval.")
++                .selectable_value(&mut planner.tools, PlannerTools::Full, "完全访问")
++                .on_hover_text("允许本地 Codex 实时搜索、使用已配置的工具并免审批执行任意命令。")
+                 .changed();
+         });
+         if planner.tools == PlannerTools::Full {
+-            ui.label(RichText::new("Local Codex can search the web, change files and run commands without asking. Use only with trusted tasks.").size(12.0).color(p.amber));
++            ui.label(RichText::new("本地 Codex 可未经询问联网搜索、修改文件和执行命令。请仅用于可信任务。").size(12.0).color(p.amber));
+         }
+         *save_immediate |= ui
+             .checkbox(
+                 &mut planner.use_audio_settings,
+-                "Use normal microphone, system audio and wake settings in planner mode",
++                "规划模式沿用常规麦克风、系统音频和唤醒设置",
+             )
+-            .on_hover_text("Leave off to start with text only. You can still opt in before connecting. Audio goes to Skydive only.")
++            .on_hover_text("关闭时默认仅使用文字，连接前仍可开启。音频仅发送给 Skydive。")
+             .changed();
+         ui.horizontal(|ui| {
+-            ui.label(RichText::new("Model").size(12.0).color(p.muted));
++            ui.label(RichText::new("模型").size(12.0).color(p.muted));
+             *mark_debounced |= ui
+                 .add(TextEdit::singleline(&mut planner.model).desired_width(175.0))
+                 .changed();
+         });
+         ui.horizontal(|ui| {
+-            ui.label(RichText::new("Effort").size(12.0).color(p.muted));
++            ui.label(RichText::new("推理强度").size(12.0).color(p.muted));
+             *mark_debounced |= ui
+                 .add(
+                     TextEdit::singleline(&mut planner.reasoning_effort)
+                         .desired_width(70.0)
+                         .hint_text("low"),
+                 )
+-                .on_hover_text("Supported values depend on the model, for example low, medium, high or xhigh.")
++                .on_hover_text("可选值取决于模型，例如 low、medium、high 或 xhigh。")
+                 .changed();
+             let mut fast = !planner.service_tier.is_empty();
+-            if toggle_chip(ui, p, &mut fast, "Fast", true, false)
+-                .on_hover_text("Priority processing for planner turns. Responds faster and uses more Codex quota.")
++            if toggle_chip(ui, p, &mut fast, "快速", true, false)
++                .on_hover_text("优先处理规划请求，响应更快，消耗更多 Codex 额度。")
+                 .clicked()
+             {
+                 planner.service_tier = if fast { "fast".into() } else { String::new() };
+@@ -185,7 +185,7 @@ impl BarApp {
+             mark_debounced,
+         );
+         ui.label(
+-            RichText::new("Persistent meta prompt for the parent")
++            RichText::new("上级模型的长期提示词")
+                 .size(12.0)
+                 .color(p.muted),
+         );
+@@ -195,11 +195,11 @@ impl BarApp {
+                     .font(FontId::proportional(12.5))
+                     .desired_rows(3)
+                     .desired_width(f32::INFINITY)
+-                    .hint_text("Priorities, milestones or lessons from earlier attempts…"),
++                    .hint_text("优先级、里程碑或过往经验…"),
+             )
+             .changed();
+         ui.label(
+-            RichText::new("Saved strategy brief for the parent only")
++            RichText::new("仅供上级模型使用的策略摘要")
+                 .size(12.0)
+                 .color(p.muted),
+         );
+@@ -209,11 +209,11 @@ impl BarApp {
+                     .font(FontId::proportional(12.5))
+                     .desired_rows(3)
+                     .desired_width(f32::INFINITY)
+-                    .hint_text("Reference material for deciding what to do next…"),
++                    .hint_text("决定下一步操作的参考资料…"),
+             )
+             .changed();
+         ui.label(
+-            RichText::new("Open Planner during a session to follow directives and reports.")
++            RichText::new("会话期间打开“任务规划”可查看指令和报告。")
+                 .size(12.0)
+                 .color(p.muted),
+         );
+@@ -232,19 +232,19 @@ impl BarApp {
+             .show(ui, |ui| {
+                 ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+                 ui.horizontal(|ui| {
+-                    ui.label(RichText::new("Planner").size(14.0).strong().color(p.text));
++                    ui.label(RichText::new("任务规划").size(14.0).strong().color(p.text));
+                     if let Some(status) = &self.state.planner_status {
+                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                             self.planner_pause_button(ui, status.paused);
+                             defaults = action_button(
+                                 ui,
+                                 &p,
+-                                "Defaults",
++                                "默认设置",
+                                 p.ghost_tint(),
+                                 true,
+                                 ButtonSpec::CHIP,
+                             )
+-                            .on_hover_text("Model, meta prompt and audio for the next connection")
++                            .on_hover_text("下次连接使用的模型、提示词和音频")
+                             .clicked();
+                             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                 ui.add(
+@@ -258,9 +258,9 @@ impl BarApp {
+                         });
+                     } else {
+                         let label = if self.state.live_planner == Some(true) {
+-                            "Connecting…"
++                            "正在连接…"
+                         } else {
+-                            "For the next connection"
++                            "下次连接生效"
+                         };
+                         ui.label(RichText::new(label).size(12.0).color(p.muted));
+                     }
+@@ -337,9 +337,9 @@ impl BarApp {
+ 
+     fn planner_pause_button(&self, ui: &mut egui::Ui, paused: bool) {
+         let (label, command) = if paused {
+-            ("Resume", "/planner resume")
++            ("继续", "/planner resume")
+         } else {
+-            ("Pause", "/planner pause")
++            ("暂停", "/planner pause")
+         };
+         if action_button(
+             ui,
+@@ -394,29 +394,29 @@ fn activity_ui(ui: &mut egui::Ui, p: &Palette, activity: &crate::session::Planne
+         .max_height(180.0)
+         .show(ui, |ui| {
+             ui.set_min_width(ui.available_width());
+-            row(ui, "Goal", &activity.goal, p.muted);
++            row(ui, "目标", &activity.goal, p.muted);
+             if let Some(update) = &activity.latest_update {
+-                row(ui, "Latest input", update, p.muted);
++                row(ui, "最新输入", update, p.muted);
+             }
+             let mut dispatch = |label: &str, msg: &crate::session::PlannerMessage| {
+                 let (receipt, color) = if msg.accepted {
+-                    ("received", p.ok)
++                    ("已接收", p.ok)
+                 } else {
+-                    ("awaiting receipt", p.amber)
++                    ("等待接收", p.amber)
+                 };
+                 row(ui, &format!("{label} · {receipt}"), &msg.text, color);
+             };
+             if let Some(directive) = &activity.directive {
+                 dispatch(
+-                    &format!("Directive #{}", activity.directive_number),
++                    &format!("指令 #{}", activity.directive_number),
+                     directive,
+                 );
+             }
+             if let Some(queue) = &activity.queue {
+-                dispatch("Queue", queue);
++                dispatch("队列", queue);
+             }
+             if let Some(message) = &activity.message {
+-                dispatch("Message", message);
++                dispatch("消息", message);
+             }
+             for report in &activity.reports {
+                 row(
+@@ -512,13 +512,13 @@ mod tests {
+         );
+         configure_visuals(&ctx, &app.palette);
+         app.state.expanded = true;
+-        click(&mut app, &ctx, "Planner");
++        click(&mut app, &ctx, "任务规划");
+         assert_eq!(app.state.pane, Some(BarPane::Planner));
+-        click(&mut app, &ctx, "Direct Skydive");
++        click(&mut app, &ctx, "启用上级指挥");
+         assert!(app.state.base_opts.planner_enabled());
+         assert!(!app.state.session_options(None).mic());
+-        click(&mut app, &ctx, "Continuous");
+-        click(&mut app, &ctx, "Full access");
++        click(&mut app, &ctx, "连续");
++        click(&mut app, &ctx, "完全访问");
+         assert_eq!(
+             app.state.session_options(None).planner_config().tools,
+             PlannerTools::Full
+@@ -561,8 +561,8 @@ mod tests {
+             )));
+         let frame = draw(&mut app, &ctx, vec![]);
+         for label in [
+-            "Directive #2 · received",
+-            "Queue · awaiting receipt",
++            "指令 #2 · 已接收",
++            "队列 · 等待接收",
+             "Skydive · #1",
+         ] {
+             assert!(
+@@ -589,11 +589,11 @@ mod tests {
+         assert_eq!(saved.mode, PlannerMode::Continuous);
+         assert_eq!(saved.tools, PlannerTools::Full);
+         while actions.try_recv().is_ok() {}
+-        click(&mut app, &ctx, "Pause");
++        click(&mut app, &ctx, "暂停");
+         assert!(
+             matches!(actions.try_recv(), Ok(BarAction::SendText(cmd)) if cmd == "/planner pause")
+         );
+-        click(&mut app, &ctx, "Defaults");
++        click(&mut app, &ctx, "默认设置");
+         assert_eq!(app.state.pane, Some(BarPane::Settings));
+         assert_eq!(app.state.settings.tab, SettingsTab::Planner);
+         Ok(())
+diff --git a/src/bar/usage.rs b/src/bar/usage.rs
+index 06547a4..76178ff 100644
+--- a/src/bar/usage.rs
++++ b/src/bar/usage.rs
+@@ -115,7 +115,7 @@ impl Meter {
+                 self.failures = 0;
+                 self.next = Some(now + INTERVAL);
+                 let crossed = remind && self.reminders.observe(&usage);
+-                let text = crossed.then(|| format!("Skydive usage: {usage}"));
++                let text = crossed.then(|| format!("Skydive 用量：{usage}"));
+                 self.last = Some((now, usage));
+                 if crossed {
+                     self.notice = true;
+@@ -172,7 +172,7 @@ impl Meter {
+         };
+         ui.ctx().request_repaint_after(until - now);
+         ui.label(
+-            RichText::new(format!("Skydive usage: {usage}"))
++            RichText::new(format!("Skydive 用量：{usage}"))
+                 .size(12.)
+                 .color(p.amber),
+         );
+@@ -191,7 +191,7 @@ impl Meter {
+             if self.failure.is_some() {
+                 "Last known usage, checked"
+             } else {
+-                "Checked"
++                "已检查"
+             },
+             age_label(checked.elapsed())
+         );
+@@ -200,7 +200,7 @@ impl Meter {
+         }
+         ui.label(RichText::new(summary).size(12.).color(p.muted));
+         if usage.reached {
+-            ui.label(RichText::new("Limit reached").size(12.).color(p.amber));
++            ui.label(RichText::new("已达上限").size(12.).color(p.amber));
+         }
+         let now = SystemTime::now()
+             .duration_since(UNIX_EPOCH)
+@@ -259,11 +259,11 @@ impl BarApp {
+ 
+     pub(super) fn usage_ui(&mut self, ui: &mut egui::Ui, p: &Palette) {
+         ui.horizontal_wrapped(|ui| {
+-            ui.label("Skydive usage");
++            ui.label("Skydive 用量");
+             let pending = self.state.usage.pending.is_some();
+             if button(
+                 ui,
+-                if pending { "Checking…" } else { "Refresh" },
++                if pending { "检查中…" } else { "刷新" },
+                 p.ghost_tint(),
+                 Lead::None,
+                 !pending,
+@@ -278,7 +278,7 @@ impl BarApp {
+                 ui,
+                 p,
+                 &mut self.state.settings.usage_reminders,
+-                "Usage reminders",
++                "用量提醒",
+                 true,
+                 false,
+             )
+@@ -386,7 +386,7 @@ mod tests {
+         assert!(state.usage.notice);
+         assert_eq!(
+             state.logs.back().unwrap().text,
+-            "Skydive usage: Trial 96% used"
++            "Skydive 用量：Trial 96% used"
+         );
+     }
+ 
