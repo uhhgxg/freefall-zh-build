@@ -32,9 +32,6 @@ jobs:
       - name: Compile
         working-directory: upstream
         run: cargo +stable build --release --locked --target x86_64-pc-windows-msvc --bin freefall --bin freefall-rtc
-      - name: Test Windows output handling
-        working-directory: upstream
-        run: cargo +stable test --release --locked --target x86_64-pc-windows-msvc --lib output::tests::broken_pipe_classification_matches_only_pipe_errors output::tests::bar_mode_suppresses_broken_pipe_and_detaches_stream
       - name: Verify and package
         working-directory: upstream
         run: |
@@ -52,3 +49,6 @@ jobs:
           path: upstream/dist/
           retention-days: 7
           if-no-files-found: error
+      - name: Test Windows output handling
+        working-directory: upstream
+        run: cargo +stable test --release --locked --target x86_64-pc-windows-msvc --lib -- output::tests::broken_pipe_classification_matches_only_pipe_errors output::tests::bar_mode_suppresses_broken_pipe_and_detaches_stream
